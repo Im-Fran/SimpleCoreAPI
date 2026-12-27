@@ -42,8 +42,8 @@ public class ChatButton(
  * Unlike a dialog, several messages can wait at the same time. Callbacks never run after the player
  * leaves or the plugin is disabled.
  *
- * A used or expired button stays in the chat and does nothing: tell the player what happened from
- * the action.
+ * A button clicked after the message was used or expired answers with `expiredMessage`; pass `null`
+ * to stay silent.
  */
 public class ChatModule : Module {
 
@@ -76,9 +76,12 @@ public class ChatModule : Module {
         message: BaseComponent,
         buttons: List<ChatButton>,
         timeout: Duration = 5.minutes,
+        expiredMessage: BaseComponent? = TextComponent("§cThis button no longer works"),
     ) {
         require(buttons.isNotEmpty()) { "A chat message needs at least one button" }
-        val id = pending.register(plugin, player.uniqueId, timeout, buttons.map { Handler(plugin, it.action) })
+        val id = pending.register(plugin, player.uniqueId, timeout, buttons.map { Handler(plugin, it.action) }, expiredMessage?.let { notice ->
+            Handler(plugin) { it.spigot().sendMessage(notice) }
+        })
         val text = TextComponent()
         text.addExtra(message)
         buttons.forEachIndexed { index, button ->

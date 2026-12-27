@@ -6,38 +6,54 @@ import kotlin.time.Duration
 /**
  * The clickable chat messages waiting for a click. Used by the `ChatModule` of each platform.
  *
- * Each message belongs to one player, accepts one click among all its buttons and expires. Unlike
- * dialogs, several can be waiting for the same player; the oldest is forgotten past [LIMIT].
+ * Each message belongs to one player, accepts one click among all its buttons and expires. Later
+ * clicks get its `dead` handler, so the player can be told. Unlike dialogs, several can be waiting
+ * for the same player; the oldest is forgotten past [LIMIT].
  */
 public class PendingButtons<H : Any>(private val nanoTime: () -> Long = System::nanoTime) {
 
-    private class Entry<H>(val owner: Any, val player: UUID, val created: Long, val timeout: Long, val handlers: List<H>)
+    private class Entry<H>(
+        val owner: Any,
+        val player: UUID,
+        val created: Long,
+        val timeout: Long,
+        val handlers: List<H>,
+        val dead: H?,
+    ) {
+        var used = false
+    }
 
     private val entries = LinkedHashMap<UUID, Entry<H>>()
 
-    /** Number of messages waiting. */
+    /** Number of messages remembered, the dead ones included. */
     public val size: Int
         @Synchronized get() = entries.size
 
-    /** @return the unpredictable id of the message, to put in each button with its index. */
+    /**
+     * [dead] is what a click gets once the message was used or expired.
+     *
+     * @return the unpredictable id of the message, to put in each button with its index.
+     */
     @Synchronized
-    public fun register(owner: Any, player: UUID, timeout: Duration, handlers: List<H>): UUID {
+    public fun register(owner: Any, player: UUID, timeout: Duration, handlers: List<H>, dead: H? = null): UUID {
         require(timeout.isPositive()) { "Invalid timeout: $timeout" }
-        val now = nanoTime()
-        entries.values.removeIf { now - it.created >= it.timeout }
         entries.entries.filter { it.value.player == player }.dropLast(LIMIT - 1).forEach { entries.remove(it.key) }
         val id = UUID.randomUUID()
-        entries[id] = Entry(owner, player, now, timeout.inWholeNanoseconds, handlers.toList())
+        entries[id] = Entry(owner, player, nanoTime(), timeout.inWholeNanoseconds, handlers.toList(), dead)
         return id
     }
 
-    /** @return the handler of button [index], if [player] may still click message [id]. */
+    /**
+     * @return the handler of button [index] the first time [player] clicks message [id] in time, its
+     * `dead` handler afterwards, and `null` if the message is not theirs or was forgotten.
+     */
     @Synchronized
     public fun take(player: UUID, id: UUID, index: Int): H? {
         val entry = entries[id]?.takeIf { it.player == player } ?: return null
         val handler = entry.handlers.getOrNull(index) ?: return null
-        entries.remove(id)
-        return handler.takeIf { nanoTime() - entry.created < entry.timeout }
+        if (entry.used || nanoTime() - entry.created >= entry.timeout) return entry.dead
+        entry.used = true
+        return handler
     }
 
     @Synchronized

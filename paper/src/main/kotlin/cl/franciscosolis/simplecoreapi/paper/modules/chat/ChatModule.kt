@@ -6,12 +6,14 @@ import cl.franciscosolis.simplecoreapi.paper.hostPlugin
 import java.util.UUID
 import java.util.logging.Level
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.toJavaDuration
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.event.ClickCallback
 import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.event.HoverEvent
+import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
@@ -41,8 +43,8 @@ public class ChatButton(
  * Unlike a dialog, several messages can wait at the same time. Callbacks never run after the player
  * leaves or the plugin is disabled.
  *
- * A used or expired button stays in the chat and does nothing: tell the player what happened from
- * the action.
+ * A button clicked after the message was used or expired answers with `expiredMessage`; pass `null`
+ * to stay silent.
  */
 public class ChatModule : Module {
 
@@ -66,10 +68,15 @@ public class ChatModule : Module {
         message: Component,
         buttons: List<ChatButton>,
         timeout: Duration = 5.minutes,
+        expiredMessage: Component? = Component.text("This button no longer works", NamedTextColor.RED),
     ) {
         require(buttons.isNotEmpty()) { "A chat message needs at least one button" }
-        val id = pending.register(plugin, player.uniqueId, timeout, buttons.map { it.action })
-        val options = ClickCallback.Options.builder().uses(1).lifetime(timeout.toJavaDuration()).build()
+        val id = pending.register(plugin, player.uniqueId, timeout, buttons.map { it.action }, expiredMessage?.let { notice -> { to: Player -> to.sendMessage(notice) } })
+        // Unlimited and longer than the timeout, so that late clicks still reach us to be answered.
+        val options = ClickCallback.Options.builder()
+            .uses(ClickCallback.UNLIMITED_USES)
+            .lifetime((timeout + 1.hours).toJavaDuration())
+            .build()
         val text = Component.text().append(message)
         buttons.forEachIndexed { index, button ->
             var label = button.label.clickEvent(

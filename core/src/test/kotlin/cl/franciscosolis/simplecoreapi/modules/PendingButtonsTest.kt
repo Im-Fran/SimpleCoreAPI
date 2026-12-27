@@ -14,7 +14,7 @@ class PendingButtonsTest {
     private val player = UUID.randomUUID()
 
     private fun message(owner: String = "owner", to: UUID = player) =
-        pending.register(owner, to, 5.seconds, listOf("yes", "no"))
+        pending.register(owner, to, 5.seconds, listOf("yes", "no"), "dead")
 
     @Test
     fun `one button of one message, once, by its player`() {
@@ -25,15 +25,16 @@ class PendingButtonsTest {
         assertNull(pending.take(player, first, 2))
         assertNull(pending.take(player, first, -1))
         assertEquals("no", pending.take(player, first, 1))
-        assertNull(pending.take(player, first, 0))
+        assertEquals("dead", pending.take(player, first, 0))
+        assertNull(pending.take(UUID.randomUUID(), first, 0))
         assertEquals("yes", pending.take(player, second, 0))
     }
 
     @Test
-    fun `messages expire, are bounded and go away with their owner or player`() {
+    fun `expired messages answer as dead, are bounded and go away with their owner or player`() {
         val old = message()
         now = 5.seconds.inWholeNanoseconds
-        assertNull(pending.take(player, old, 0))
+        assertEquals("dead", pending.take(player, old, 0))
 
         val oldest = message()
         repeat(PendingButtons.LIMIT) { message() }

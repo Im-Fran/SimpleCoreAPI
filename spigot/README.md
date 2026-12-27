@@ -269,7 +269,8 @@ requireModule<ChatModule>().send(
 - Only the player who received the message can click it: one button, once, before `timeout` (five
   minutes by default). A button can also carry a `hover` text.
 - Several messages can be waiting at once (the latest 50 per player).
-- Buttons stop working when the player leaves or your plugin is disabled.
+- Clicking again, or too late, answers with `expiredMessage` (pass your own, or `null` for silence).
+- Buttons stop working, silently, when the player leaves or your plugin is disabled.
 
 ---
 
