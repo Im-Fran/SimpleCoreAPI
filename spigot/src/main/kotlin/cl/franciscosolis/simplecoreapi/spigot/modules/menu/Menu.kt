@@ -13,9 +13,38 @@ import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.InventoryHolder
 import org.bukkit.inventory.ItemStack
 import org.bukkit.plugin.Plugin
+import java.util.UUID
+import java.util.logging.Level
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import org.bukkit.scheduler.BukkitTask
 
 /** An item of a [Menu] and what happens when it is clicked. Without [action] it is decoration. */
-public class MenuButton(public val item: ItemStack, public val action: ((MenuClick) -> Unit)? = null)
+public class MenuButton(public val item: ItemStack, public val action: ((MenuClick) -> Unit)? = null) {
+
+    internal var render: ((Long) -> ItemStack)? = null
+    internal var period = 0L
+    internal var step = 0L
+    internal var current = item
+
+    /**
+     * An animated button: every [period] its item becomes `render(step)`, with `step` counting the
+     * periods since the menu was created. [item] is the one of step 0, which is what `search` reads.
+     */
+    public constructor(
+        period: Duration,
+        action: ((MenuClick) -> Unit)? = null,
+        render: (step: Long) -> ItemStack,
+    ) : this(render(0), action) {
+        require(period >= TICK) { "The period cannot be shorter than a tick: $period" }
+        this.period = period.inWholeMilliseconds
+        this.render = render
+    }
+
+    private companion object {
+        val TICK = 50.milliseconds
+    }
+}
 
 /** A click on a button of [menu]. */
 public class MenuClick(
@@ -58,6 +87,14 @@ public class Menu internal constructor(
 
     override fun getInventory(): Inventory = inventory
 
+    /** Milliseconds since the menu was created: the clock of its animations. */
+    internal var clock: () -> Long = System.nanoTime().let { born -> { (System.nanoTime() - born) / 1_000_000 } }
+
+    /** The task that animates the menu for each of its viewers. */
+    internal val tickers = HashMap<UUID, BukkitTask>()
+    private var titlePeriod = 0L
+    private var titleRender: ((Long) -> String)? = null
+
     /** Decoration for the slots without a button. */
     public var filler: ItemStack? = null
         set(value) {
@@ -80,6 +117,28 @@ public class Menu internal constructor(
         checkSlot(slot)
         buttons[slot] = button
         render(slot)
+        animateViewers()
+    }
+
+    /**
+     * Puts in [slot] a button whose item is `render(step)`, redrawn every [period] while someone is
+     * looking at the menu. See `frames` to loop over fixed items.
+     */
+    public fun animate(
+        slot: Int,
+        period: Duration,
+        action: ((MenuClick) -> Unit)? = null,
+        render: (step: Long) -> ItemStack,
+    ) {
+        set(slot, MenuButton(period, action, render))
+    }
+
+    /** Changes the title to `render(step)` every [period] while someone is looking at the menu. */
+    public fun animateTitle(period: Duration, render: (step: Long) -> String) {
+        require(period >= 50.milliseconds) { "The period cannot be shorter than a tick: $period" }
+        titlePeriod = period.inWholeMilliseconds
+        titleRender = render
+        animateViewers()
     }
 
     public fun set(slot: Int, item: ItemStack, action: ((MenuClick) -> Unit)? = null) {
@@ -104,6 +163,7 @@ public class Menu internal constructor(
         next = MenuButton(nextItem) { page++ }
         visible = matching()
         page = page
+        animateViewers()
     }
 
     /**
@@ -172,8 +232,54 @@ public class Menu internal constructor(
         }
     }
 
+    private fun animateViewers() {
+        inventory.viewers.filterIsInstance<Player>().forEach(::animateFor)
+    }
+
+    /** Called when [player] opens the menu. The task it starts ends by itself once they leave it. */
+    internal fun animateFor(player: Player) {
+        val animated = titleRender != null || buttons.values.any { it.render != null } || paged.any { it.render != null }
+        if (!animated || player.uniqueId in tickers) return
+        val id = player.uniqueId
+        tickers[id] = Bukkit.getScheduler().runTaskTimer(SpigotBootstrap.instance, Runnable {
+            if (plugin.isEnabled && player.isOnline && player in inventory.viewers) {
+                tick(player)
+            } else {
+                tickers.remove(id)?.cancel()
+            }
+        }, 1L, 1L)
+    }
+
+    private fun tick(player: Player) {
+        for (slot in 0 until size) {
+            val button = buttonAt(slot)?.takeIf { it.render != null } ?: continue
+            advance(button)
+            if (inventory.getItem(slot) != button.current) inventory.setItem(slot, button.current)
+        }
+        val render = titleRender ?: return
+        runCatching {
+            val title = render(clock() / titlePeriod)
+            if (player.openInventory.title != title) player.openInventory.setTitle(title)
+        }.onFailure {
+            titleRender = null
+            plugin.logger.log(Level.SEVERE, "Animated title failed", it)
+        }
+    }
+
+    /** Brings an animated [button] up to date. One that fails stays as it was for good. */
+    private fun advance(button: MenuButton) {
+        val render = button.render ?: return
+        val step = clock() / button.period
+        if (step == button.step) return
+        button.step = step
+        runCatching { button.current = render(step) }.onFailure {
+            button.render = null
+            plugin.logger.log(Level.SEVERE, "Animated button failed", it)
+        }
+    }
+
     private fun render(slot: Int) {
-        inventory.setItem(slot, buttonAt(slot)?.item ?: filler)
+        inventory.setItem(slot, buttonAt(slot)?.also(::advance)?.current ?: filler)
     }
 
     private fun checkSlot(slot: Int) {

@@ -12,6 +12,7 @@ import org.bukkit.event.Listener
 import org.bukkit.event.inventory.ClickType
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryDragEvent
+import org.bukkit.event.inventory.InventoryOpenEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.plugin.Plugin
 import java.util.logging.Level
@@ -91,6 +92,12 @@ public class MenuModule : Module {
         @EventHandler(priority = EventPriority.HIGHEST)
         fun onDrag(event: InventoryDragEvent) {
             if (event.view.topInventory.holder is Menu) event.isCancelled = true
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        fun onOpen(event: InventoryOpenEvent) {
+            val menu = event.view.topInventory.holder as? Menu ?: return
+            menu.animateFor(event.player as? Player ?: return)
         }
 
         @EventHandler

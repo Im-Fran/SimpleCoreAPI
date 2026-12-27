@@ -2,6 +2,7 @@ package cl.franciscosolis.simplecoreapi.paper
 
 import cl.franciscosolis.simplecoreapi.module.ModuleManager
 import cl.franciscosolis.simplecoreapi.module.requireModule
+import cl.franciscosolis.simplecoreapi.modules.menu.frames
 import cl.franciscosolis.simplecoreapi.paper.modules.item.item
 import cl.franciscosolis.simplecoreapi.paper.modules.menu.Menu
 import cl.franciscosolis.simplecoreapi.paper.modules.menu.MenuButton
@@ -15,6 +16,7 @@ import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryDragEvent
 import org.bukkit.event.inventory.InventoryType
 import org.bukkit.inventory.Inventory
+import org.bukkit.inventory.ItemStack
 import org.bukkit.plugin.Plugin
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
@@ -29,6 +31,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class MenuModuleTest {
 
@@ -317,5 +320,93 @@ class MenuModuleTest {
         listOf(menu.size - 9, menu.size - 1).forEach {
             assertFailsWith<IllegalArgumentException> { menu.search(it, item(Material.COMPASS), Component.text("S")) }
         }
+    }
+
+    private var now = 0L
+    private val cycle by lazy { frames(ItemStack(Material.STONE), ItemStack(Material.DIRT)) }
+
+    private fun animated(): Menu = module.create(plugin, Component.text("Menu"), 3).also { it.clock = { now } }
+
+    private fun after(millis: Long) {
+        now = millis
+        tick()
+    }
+
+    @Test
+    fun `an animated button follows the clock while someone looks at it`() {
+        val menu = animated()
+        var clicks = 0
+        menu.animate(0, 100.milliseconds, { clicks++ }, cycle)
+        menu.open(player)
+        tick()
+
+        after(100)
+        assertEquals(Material.DIRT, menu.inventory.getItem(0)?.type)
+        after(200)
+        assertEquals(Material.STONE, menu.inventory.getItem(0)?.type)
+        click(0)
+        assertEquals(1, clicks)
+
+        player.closeInventory()
+        tick()
+        assertTrue(menu.tickers.isEmpty())
+    }
+
+    @Test
+    fun `animating an open menu starts it, and set stops it`() {
+        val menu = animated()
+        menu.open(player)
+        tick()
+        menu.animate(0, 100.milliseconds, render = cycle)
+
+        after(100)
+        assertEquals(Material.DIRT, menu.inventory.getItem(0)?.type)
+        menu.set(0, ItemStack(Material.APPLE))
+        after(200)
+        assertEquals(Material.APPLE, menu.inventory.getItem(0)?.type)
+    }
+
+    @Test
+    fun `paginated buttons can be animated`() {
+        val menu = animated()
+        val button = MenuButton(100.milliseconds, render = cycle)
+        menu.paginate(listOf(button), item(Material.ARROW), item(Material.ARROW))
+        menu.open(player)
+        tick()
+
+        after(100)
+        assertEquals(Material.DIRT, menu.inventory.getItem(0)?.type)
+    }
+
+    @Test
+    fun `a failing frame is logged once and the others keep going`() {
+        val menu = animated()
+        val records = mutableListOf<LogRecord>()
+        plugin.logger.addHandler(
+            object : Handler() {
+                override fun publish(record: LogRecord) {
+                    records += record
+                }
+                override fun flush() = Unit
+                override fun close() = Unit
+            },
+        )
+        menu.animate(0, 100.milliseconds) { step -> if (step == 0L) ItemStack(Material.APPLE) else error("boom") }
+        menu.animate(1, 100.milliseconds, render = cycle)
+        menu.open(player)
+        tick()
+
+        after(100)
+        after(200)
+        after(300)
+
+        assertEquals(1, records.size)
+        assertEquals(Material.APPLE, menu.inventory.getItem(0)?.type)
+        assertEquals(Material.DIRT, menu.inventory.getItem(1)?.type)
+    }
+
+    @Test
+    fun `a period shorter than a tick is rejected`() {
+        assertFailsWith<IllegalArgumentException> { animated().animate(0, 10.milliseconds, render = cycle) }
     }
 }
