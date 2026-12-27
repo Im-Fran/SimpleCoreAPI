@@ -298,6 +298,37 @@ menu.open(player)
 
 ---
 
+## 🧍 `NpcModule`
+
+Lobby NPCs: fake players made of packets, so clients and their mods (WAILA, Jade) take them for real
+players. The server has no entity for them.
+
+```kotlin
+val npcs = requireModule<NpcModule>()
+val npc = npcs.create(this, location, name = "Guide", skin = Skin(value, signature))
+
+npc.lookAtViewers = true
+npc.onClick { click -> click.player.sendMessage("Hello") }   // click.isAttack
+npc.walk(listOf(a, b, c), speed = 4.3, loop = true)          // blocks per second
+npc.stop()
+npc.swing()
+npc.sneaking = true
+npc.teleport(elsewhere)
+npc.remove()
+
+Skin.of("Notch").thenAccept { skin -> }                      // off the main thread, null if unknown
+```
+
+- **Paper 26.3 only**: the packets are tied to the Minecraft version, and `requireModule` fails on
+  any other one. Call everything from the main thread.
+- A name has 1 to 16 characters; `nameVisible = false` hides it above the head. NPCs never show in
+  the player list nor in `Bukkit.getOnlinePlayers()`.
+- Each player sees an NPC while its chunk is sent to them.
+- Walking is straight lines between points: no pathfinding, gravity or collisions.
+- NPCs are removed when their plugin is disabled or their world is unloaded. They are not saved.
+
+---
+
 ## 💬 `DialogModule`
 
 Native client dialogs, built on Paper's **experimental** Dialog API.
