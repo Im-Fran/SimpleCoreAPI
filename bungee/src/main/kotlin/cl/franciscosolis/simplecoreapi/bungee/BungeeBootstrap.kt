@@ -2,6 +2,7 @@ package cl.franciscosolis.simplecoreapi.bungee
 
 import cl.franciscosolis.simplecoreapi.Platform
 import cl.franciscosolis.simplecoreapi.SimpleCoreAPI
+import cl.franciscosolis.simplecoreapi.bungee.modules.messaging.ChannelFilter
 import cl.franciscosolis.simplecoreapi.module.ModuleManager
 import net.md_5.bungee.api.plugin.Plugin
 
@@ -15,6 +16,8 @@ public class BungeeBootstrap : Plugin() {
     override fun onEnable() {
         instance = this
         SimpleCoreAPI.init(Platform.BUNGEE, logger, dataFolder)
+        // Instantiates no module: clients must not reach the messaging channel in any case.
+        ChannelFilter.install(this)
     }
 
     override fun onDisable() {

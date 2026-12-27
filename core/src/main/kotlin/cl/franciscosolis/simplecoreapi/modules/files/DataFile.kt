@@ -1,6 +1,10 @@
 package cl.franciscosolis.simplecoreapi.modules.files
 
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 
 /**
  * A data file backed by a nested map, accessed through dot-separated paths.
@@ -10,6 +14,9 @@ import java.io.File
  *
  * Changes stay in memory until [save] is called.
  *
+ * Instances are safe to share between threads. Maps and lists are copied on the way in and on
+ * the way out, so changing one that you passed or received does not change the file.
+ *
  * The dot is always a path separator: a key containing dots cannot be reached directly,
  * only through [section].
  */
@@ -17,14 +24,17 @@ public abstract class DataFile(public val file: File) {
 
     private var data: MutableMap<String, Any?> = LinkedHashMap()
 
-    /** Full read-only contents of the file. */
-    public val root: Map<String, Any?> get() = data
+    /** A read-only snapshot of the full contents of the file. */
+    @Suppress("UNCHECKED_CAST")
+    public val root: Map<String, Any?>
+        @Synchronized get() = copy(data) as Map<String, Any?>
 
     protected abstract fun deserialize(text: String): MutableMap<String, Any?>
 
     protected abstract fun serialize(data: Map<String, Any?>): String
 
     /** Re-reads the file from disk, discarding unsaved changes. */
+    @Synchronized
     public fun reload() {
         data = if (file.isFile) {
             val text = file.readText()
@@ -34,10 +44,43 @@ public abstract class DataFile(public val file: File) {
         }
     }
 
-    /** Writes the current contents to disk, creating any missing folders. */
+    /**
+     * Writes the current contents to disk, creating any missing folders.
+     *
+     * The write is atomic where the file system allows it: the contents go to a temporary file
+     * that then replaces the original, which is left untouched if anything fails.
+     *
+     * On POSIX systems the temporary file is only readable by its owner while it is written.
+     * A replaced file keeps its permissions (or stays owner-only if they cannot be copied) and
+     * a new one gets the ones the umask grants.
+     */
+    @Synchronized
     public fun save() {
-        file.parentFile?.mkdirs()
-        file.writeText(serialize(data))
+        // Canonical, so a symlinked file is written through instead of being replaced.
+        val target = file.canonicalFile
+        target.parentFile.mkdirs()
+        // Born 0600 on POSIX, unlike File.createTempFile, which follows the umask.
+        val temp = Files.createTempFile(target.parentFile.toPath(), ".${target.name}.", ".tmp")
+        var createdEmpty = false
+        var saved = false
+        try {
+            // A new file is created empty first: that is how it gets the permissions of the umask.
+            createdEmpty = target.createNewFile()
+            temp.toFile().writeText(serialize(data))
+            // Fails without harm, leaving 0600, on systems without POSIX permissions.
+            runCatching {
+                Files.setPosixFilePermissions(temp, Files.getPosixFilePermissions(target.toPath()))
+            }
+            try {
+                Files.move(temp, target.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(temp, target.toPath(), REPLACE_EXISTING)
+            }
+            saved = true
+        } finally {
+            Files.deleteIfExists(temp) // Already gone when the move succeeded.
+            if (createdEmpty && !saved) target.delete()
+        }
     }
 
     /**
@@ -48,6 +91,7 @@ public abstract class DataFile(public val file: File) {
      *
      * @return `true` if something was written.
      */
+    @Synchronized
     public fun applyDefaults(defaults: Map<String, Any?>): Boolean {
         val changed = defaults.entries.count { (path, value) -> add(path, value) } > 0
         if (changed) save()
@@ -55,28 +99,33 @@ public abstract class DataFile(public val file: File) {
     }
 
     /** Sets [value] only if [path] does not exist. @return `true` if it was set. */
+    @Synchronized
     public fun add(path: String, value: Any?): Boolean {
         if (contains(path)) return false
         set(path, value)
         return true
     }
 
+    @Synchronized
     public operator fun get(path: String): Any? {
         val (parent, key) = resolve(path, create = false) ?: return null
-        return parent[key]
+        return copy(parent[key])
     }
 
+    @Synchronized
     public operator fun set(path: String, value: Any?) {
         val (parent, key) = resolve(path, create = true)!!
-        parent[key] = value
+        parent[key] = copy(value)
     }
 
+    @Synchronized
     public operator fun contains(path: String): Boolean {
         val (parent, key) = resolve(path, create = false) ?: return false
         return parent.containsKey(key)
     }
 
     /** Removes [path]. @return `true` if it existed. */
+    @Synchronized
     public fun remove(path: String): Boolean {
         val (parent, key) = resolve(path, create = false) ?: return false
         if (!parent.containsKey(key)) return false
@@ -85,6 +134,7 @@ public abstract class DataFile(public val file: File) {
     }
 
     /** Direct keys under [path], or the root ones when it is `null`. */
+    @Synchronized
     public fun keys(path: String? = null): Set<String> =
         if (path == null) data.keys.toSet() else section(path)?.keys.orEmpty()
 
@@ -121,6 +171,13 @@ public abstract class DataFile(public val file: File) {
         else -> null
     }
 
+    /** Deep copy of the maps and lists, the only mutable containers a file hands back. */
+    private fun copy(value: Any?): Any? = when (value) {
+        is Map<*, *> -> value.entries.associateTo(LinkedHashMap()) { it.key to copy(it.value) }
+        is List<*> -> value.map(::copy)
+        else -> value
+    }
+
     /**
      * Locates the map holding the last segment of [path].
      *
@@ -136,8 +193,6 @@ public abstract class DataFile(public val file: File) {
             val next = current[part]
             current = when {
                 next is MutableMap<*, *> -> next as MutableMap<String, Any?>
-                next is Map<*, *> -> LinkedHashMap(next as Map<String, Any?>)
-                    .also { current[part] = it }
                 create -> LinkedHashMap<String, Any?>().also { current[part] = it }
                 else -> return null
             }

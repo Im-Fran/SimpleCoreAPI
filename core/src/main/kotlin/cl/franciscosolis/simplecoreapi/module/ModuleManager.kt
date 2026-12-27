@@ -71,6 +71,23 @@ public object ModuleManager {
     public fun isLoaded(clazz: Class<out Module>): Boolean = clazz in modules
 
     /**
+     * Calls [Module.onOwnerDisable] on every loaded module, in reverse load order.
+     *
+     * Called by the Paper and Spigot bootstraps when a plugin is disabled. A failing module
+     * is logged but does not stop the remaining ones.
+     */
+    @Synchronized
+    public fun releaseOwner(owner: Any) {
+        // Copied: a module may load another one while releasing.
+        modules.entries.toList().asReversed().forEach { (clazz, module) ->
+            runCatching { module.onOwnerDisable(owner) }.onFailure {
+                cl.franciscosolis.simplecoreapi.SimpleCoreAPI.logger
+                    .warning("Failed to release $owner in module ${clazz.simpleName}: ${it.message}")
+            }
+        }
+    }
+
+    /**
      * Disables every module in reverse load order and clears the registry.
      *
      * Called by each platform bootstrap on `onDisable`. A failing [Module.onDisable] is

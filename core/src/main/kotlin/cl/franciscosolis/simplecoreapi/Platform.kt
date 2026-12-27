@@ -10,6 +10,7 @@ public enum class Platform {
     PAPER,
     SPIGOT,
     BUNGEE,
+    VELOCITY,
     STANDALONE;
 
     /** `true` on any Minecraft platform, `false` on [STANDALONE]. */

@@ -87,6 +87,18 @@ class ModuleManagerTest {
         assertTrue(ModuleManager.loaded.isEmpty())
     }
 
+    @Test
+    fun `releaseOwner reaches every module in reverse load order, even if one fails`() {
+        requireModule<OwnerModuleA>()
+        requireModule<FailingModule>()
+        requireModule<OwnerModuleB>()
+
+        ModuleManager.releaseOwner("plugin")
+
+        assertEquals(listOf("b:plugin", "a:plugin"), shutdownOrder)
+        assertEquals(3, ModuleManager.loaded.size) // Releasing an owner unloads nothing.
+    }
+
     companion object {
         val shutdownOrder = mutableListOf<String>()
         val instantiations = mutableListOf<String>()
@@ -128,7 +140,21 @@ class ModuleManagerTest {
 
     class NeedsArgumentsModule(@Suppress("unused") val name: String) : Module
 
+    class OwnerModuleA : Module {
+        override fun onOwnerDisable(owner: Any) {
+            shutdownOrder += "a:$owner"
+        }
+    }
+
+    class OwnerModuleB : Module {
+        override fun onOwnerDisable(owner: Any) {
+            shutdownOrder += "b:$owner"
+        }
+    }
+
     class FailingModule : Module {
+        override fun onOwnerDisable(owner: Any): Unit = throw IllegalStateException("boom")
+
         override fun onDisable(): Unit = throw IllegalStateException("boom")
     }
 }

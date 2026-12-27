@@ -5,7 +5,7 @@ plugins {
 
 rootProject.name = "SimpleCoreAPI"
 
-include("core", "paper", "spigot", "bungee", "dist", "example-plugin")
+include("core", "paper", "spigot", "bungee", "velocity", "dist", "example-plugin")
 
 dependencyResolutionManagement {
     repositories {

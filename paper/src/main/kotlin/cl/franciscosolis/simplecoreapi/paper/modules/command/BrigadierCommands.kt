@@ -14,7 +14,10 @@ import org.bukkit.plugin.Plugin
  */
 internal object BrigadierCommands {
 
-    private val builders = mutableListOf<(Commands) -> Unit>()
+    private val builders = mutableListOf<Pair<Plugin, (Commands) -> Unit>>()
+
+    /** Labels each plugin got in the last event, to remove them when it is disabled. */
+    private val labels = HashMap<Plugin, MutableSet<String>>()
 
     /**
      * Installs the `COMMANDS` event handler. Called from `PaperBootstrap.onEnable`.
@@ -24,18 +27,40 @@ internal object BrigadierCommands {
      */
     fun install(plugin: Plugin) {
         plugin.lifecycleManager.registerEventHandler(LifecycleEvents.COMMANDS) { event ->
-            val registrar = event.registrar()
-            synchronized(this) { builders.toList() }.forEach { it(registrar) }
+            replay(event.registrar())
+        }
+    }
+
+    fun replay(registrar: Commands) {
+        val snapshot = synchronized(this) {
+            labels.clear()
+            builders.toList()
+        }
+        snapshot.forEach { (owner, builder) ->
+            builder(
+                OwnedCommands(registrar, owner) { registered ->
+                    synchronized(this) { labels.getOrPut(owner) { HashSet() } += registered }
+                },
+            )
         }
     }
 
     @Synchronized
-    fun add(builder: (Commands) -> Unit) {
-        builders += builder
+    fun add(owner: Plugin, builder: (Commands) -> Unit) {
+        builders += owner to builder
+    }
+
+    /** Drops the builders of [owner]. @return the labels it had registered. */
+    @Synchronized
+    fun remove(owner: Any): Set<String> {
+        builders.removeIf { it.first == owner }
+        val plugin = owner as? Plugin ?: return emptySet()
+        return labels.remove(plugin).orEmpty()
     }
 
     @Synchronized
     fun clear() {
         builders.clear()
+        labels.clear()
     }
 }

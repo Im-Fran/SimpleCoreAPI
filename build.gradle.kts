@@ -9,7 +9,7 @@ plugins {
 }
 
 /** Subprojects published to Maven Central. `dist` and `example-plugin` are not. */
-val publishedProjects = setOf("core", "paper", "spigot", "bungee")
+val publishedProjects = setOf("core", "paper", "spigot", "bungee", "velocity")
 
 val isSnapshot = version.toString().endsWith("-SNAPSHOT")
 
