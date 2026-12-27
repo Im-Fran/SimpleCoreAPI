@@ -400,6 +400,17 @@ A paginated menu can be searched by item name, lore or material:
 menu.search(49, item(Material.COMPASS), Component.text("Search")) // on Spigot the title is a String
 ```
 
+### `PlaceholderModule` — Paper and Spigot
+
+Registers PlaceholderAPI placeholders and fills them in texts. PlaceholderAPI is optional: without it
+`register` returns `false` and `set` returns the text unchanged.
+
+```kotlin
+val placeholders = requireModule<PlaceholderModule>()
+placeholders.register(this, "myplugin") { player, params -> if (params == "coins") "5" else null } // %myplugin_coins%
+val rank = placeholders.set(player, "%vault_rank%")
+```
+
 ### `NpcModule` — Paper
 
 Fake players made of packets, which clients and mods such as WAILA take for real ones. They have a

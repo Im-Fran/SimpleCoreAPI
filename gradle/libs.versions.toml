@@ -7,6 +7,7 @@ paper = "26.3.build.278-stable"
 spigot = "26.4.1-R0.1-SNAPSHOT"
 bungee = "26.1-R0.1-SNAPSHOT"
 velocity = "4.4.1"
+placeholderapi = "2.12.3"
 snakeyaml = "2.7"
 gson = "2.15.0"
 hikari = "7.1.0"
@@ -19,6 +20,7 @@ junit = "6.1.3"
 mockbukkit = "4.134.1"
 
 [libraries]
+placeholderapi = { module = "me.clip:placeholderapi", version.ref = "placeholderapi" }
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
 spigot-api = { module = "org.spigotmc:spigot-api", version.ref = "spigot" }
 bungee-api = { module = "net.md-5:bungeecord-api", version.ref = "bungee" }

@@ -13,5 +13,8 @@ dependencyResolutionManagement {
         maven("https://repo.papermc.io/repository/maven-public/")
         maven("https://hub.spigotmc.org/nexus/content/repositories/snapshots/")
         maven("https://central.sonatype.com/repository/maven-snapshots/")
+        maven("https://repo.extendedclip.com/releases/") {
+            content { includeGroup("me.clip") }
+        }
     }
 }

@@ -9,7 +9,15 @@ paperweight.addServerDependencyTo = configurations.named(JavaPlugin.COMPILE_ONLY
 dependencies {
     api(project(":core"))
     paperweight.paperDevBundle(libs.versions.paper.get())
+    compileOnly(libs.placeholderapi) { isTransitive = false }
 
     testImplementation(libs.paper.api)
     testImplementation(libs.mockbukkit)
+}
+
+repositories {
+    // A project with repositories of its own (paperweight adds them) ignores the ones in settings.
+    maven("https://repo.extendedclip.com/releases/") {
+        content { includeGroup("me.clip") }
+    }
 }

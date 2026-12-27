@@ -6,3 +6,4 @@ description: Modular API for building Minecraft plugins in Kotlin
 authors:
   - Im-Fran
 website: https://github.com/Im-Fran/SimpleCoreAPI
+softdepend: [PlaceholderAPI]
