@@ -387,6 +387,13 @@ interpreted, so they can safely come from players. BungeeCord has no boss bars.
 An `item { }` builder, inventory menus with buttons and pagination, and native client notices,
 confirmations and forms.
 
+```kotlin
+item(Material.PLAYER_HEAD) { owner(player) }
+item(Material.PLAYER_HEAD) { texture("https://textures.minecraft.net/texture/...") } // or its Base64 value
+```
+
+On Paper, `skin(Skin)` also takes what `Skin.of("Notch")` returns.
+
 ### `NpcModule` — Paper
 
 Fake players made of packets, which clients and mods such as WAILA take for real ones. They have a

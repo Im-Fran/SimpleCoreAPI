@@ -1,12 +1,20 @@
 package cl.franciscosolis.simplecoreapi.paper.modules.item
 
+import cl.franciscosolis.simplecoreapi.modules.item.skinTextureUrl
+import cl.franciscosolis.simplecoreapi.modules.item.skinTextureValue
+import cl.franciscosolis.simplecoreapi.paper.modules.npc.Skin
+import com.destroystokyo.paper.profile.ProfileProperty
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.TextDecoration
+import org.bukkit.Bukkit
 import org.bukkit.Material
+import org.bukkit.OfflinePlayer
 import org.bukkit.enchantments.Enchantment
 import org.bukkit.inventory.ItemFlag
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.ItemMeta
+import org.bukkit.inventory.meta.SkullMeta
+import java.util.UUID
 
 /** Edits the item being built by [item]. */
 public class ItemBuilder internal constructor(
@@ -37,6 +45,31 @@ public class ItemBuilder internal constructor(
     public fun glow(glow: Boolean = true) {
         meta.setEnchantmentGlintOverride(glow)
     }
+
+    /** Head of [player]. Only for `PLAYER_HEAD`. It does not ask Mojang for the skin. */
+    public fun owner(player: OfflinePlayer) {
+        skull().owningPlayer = player
+    }
+
+    /** Skin from a `textures.minecraft.net` URL or a Base64 `textures` value. Only for `PLAYER_HEAD`. */
+    public fun texture(value: String) {
+        textures(skinTextureValue(skinTextureUrl(value)), null)
+    }
+
+    /** A signed skin, as returned by [Skin.of]. Only for `PLAYER_HEAD`. */
+    public fun skin(skin: Skin) {
+        textures(skin.value, skin.signature)
+    }
+
+    private fun textures(value: String, signature: String?) {
+        val meta = skull()
+        // The id comes from the texture, so equal heads stack.
+        val profile = Bukkit.createProfile(UUID.nameUUIDFromBytes(value.toByteArray()))
+        profile.setProperty(ProfileProperty("textures", value, signature))
+        meta.playerProfile = profile
+    }
+
+    private fun skull(): SkullMeta = requireNotNull(meta as? SkullMeta) { "Only a PLAYER_HEAD has a skin" }
 
     private fun Component.upright() = decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE)
 }
