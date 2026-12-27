@@ -1,0 +1,248 @@
+package cl.franciscosolis.simplecoreapi.paper
+
+import cl.franciscosolis.simplecoreapi.module.ModuleManager
+import cl.franciscosolis.simplecoreapi.module.requireModule
+import cl.franciscosolis.simplecoreapi.paper.modules.item.item
+import cl.franciscosolis.simplecoreapi.paper.modules.menu.Menu
+import cl.franciscosolis.simplecoreapi.paper.modules.menu.MenuButton
+import cl.franciscosolis.simplecoreapi.paper.modules.menu.MenuModule
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.format.TextDecoration
+import org.bukkit.Material
+import org.bukkit.event.inventory.ClickType
+import org.bukkit.event.inventory.InventoryAction
+import org.bukkit.event.inventory.InventoryClickEvent
+import org.bukkit.event.inventory.InventoryDragEvent
+import org.bukkit.event.inventory.InventoryType
+import org.bukkit.inventory.Inventory
+import org.bukkit.plugin.Plugin
+import org.mockbukkit.mockbukkit.MockBukkit
+import org.mockbukkit.mockbukkit.ServerMock
+import org.mockbukkit.mockbukkit.entity.PlayerMock
+import java.util.logging.Handler
+import java.util.logging.LogRecord
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
+
+class MenuModuleTest {
+
+    private lateinit var server: ServerMock
+    private lateinit var plugin: Plugin
+    private lateinit var player: PlayerMock
+    private lateinit var module: MenuModule
+    private var runs = 0
+
+    @BeforeTest
+    fun start() {
+        server = MockBukkit.mock()
+        val self = MockBukkit.createMockPlugin("SimpleCoreAPI")
+        server.pluginManager.registerEvents(OwnerReleaseListener(self), self)
+        hostPlugin = { self }
+        plugin = MockBukkit.createMockPlugin("Owner")
+        player = server.addPlayer()
+        module = requireModule<MenuModule>()
+    }
+
+    @AfterTest
+    fun stop() {
+        ModuleManager.disableAll()
+        MockBukkit.unmock()
+    }
+
+    private fun tick() = server.scheduler.performTicks(1)
+
+    private fun open(rows: Int = 3): Menu {
+        val menu = module.create(plugin, Component.text("Menu"), rows)
+        menu.open(player)
+        tick()
+        return menu
+    }
+
+    private fun click(rawSlot: Int, type: ClickType = ClickType.LEFT): InventoryClickEvent {
+        val event = InventoryClickEvent(
+            player.openInventory,
+            InventoryType.SlotType.CONTAINER,
+            rawSlot,
+            type,
+            InventoryAction.PICKUP_ALL,
+        )
+        server.pluginManager.callEvent(event)
+        return event
+    }
+
+    // MockBukkit has no top inventory once it is closed, unlike a server.
+    private fun holder() = (player.openInventory.topInventory as Inventory?)?.holder
+
+    @Test
+    fun `a button runs once and the click is cancelled`() {
+        val menu = open()
+        menu.set(4, item(Material.STONE)) { runs++ }
+
+        assertTrue(click(4).isCancelled)
+        assertTrue(click(4, ClickType.DOUBLE_CLICK).isCancelled)
+
+        assertEquals(1, runs)
+        assertEquals(Material.STONE, menu.inventory.getItem(4)?.type)
+    }
+
+    @Test
+    fun `clicks on the player inventory run nothing and are cancelled`() {
+        val menu = open()
+        menu.set(0, item(Material.STONE)) { runs++ }
+
+        // The first slot of the player inventory, which shares its local number with button 0.
+        ClickType.entries.forEach { assertTrue(click(menu.size, it).isCancelled, "$it") }
+
+        assertEquals(0, runs)
+    }
+
+    @Test
+    fun `drags are cancelled`() {
+        open()
+        val event = InventoryDragEvent(
+            player.openInventory,
+            null,
+            item(Material.STONE, 2),
+            false,
+            mapOf(0 to item(Material.STONE), 30 to item(Material.STONE)),
+        )
+
+        server.pluginManager.callEvent(event)
+
+        assertTrue(event.isCancelled)
+    }
+
+    @Test
+    fun `other inventories are left alone`() {
+        player.openInventory(server.createInventory(null, 9))
+
+        assertEquals(false, click(0).isCancelled)
+    }
+
+    @Test
+    fun `a failing action is logged to the owner and the click stays cancelled`() {
+        val records = mutableListOf<LogRecord>()
+        plugin.logger.addHandler(object : Handler() {
+            override fun publish(record: LogRecord) {
+                records += record
+            }
+            override fun flush() {}
+            override fun close() {}
+        })
+        open().set(0, item(Material.STONE)) { error("boom") }
+
+        assertTrue(click(0).isCancelled)
+
+        assertEquals("boom", records.single().thrown.message)
+    }
+
+    @Test
+    fun `pagination walks the list`() {
+        val menu = open(rows = 2)
+        var chosen = -1
+        menu.paginate(
+            List(20) { index -> MenuButton(item(Material.STONE)) { chosen = index } },
+            item(Material.ARROW),
+            item(Material.SPECTRAL_ARROW),
+        )
+
+        assertEquals(3, menu.pageCount)
+        assertNull(menu.inventory.getItem(9))
+        click(17)
+        click(17)
+        assertEquals(2, menu.page)
+        assertNull(menu.inventory.getItem(17))
+        click(1)
+        assertEquals(19, chosen)
+        click(9)
+        assertEquals(1, menu.page)
+
+        menu.paginate(emptyList(), item(Material.ARROW), item(Material.SPECTRAL_ARROW))
+        assertEquals(0, menu.page)
+        assertNull(menu.inventory.getItem(0))
+    }
+
+    @Test
+    fun `filler covers empty slots only and runs nothing`() {
+        val menu = open(rows = 1)
+        menu.set(0, item(Material.STONE))
+        menu.filler = item(Material.GLASS_PANE)
+
+        assertEquals(Material.STONE, menu.inventory.getItem(0)?.type)
+        assertEquals(Material.GLASS_PANE, menu.inventory.getItem(8)?.type)
+        menu.remove(0)
+        assertEquals(Material.GLASS_PANE, menu.inventory.getItem(0)?.type)
+    }
+
+    @Test
+    fun `rows and slots are validated`() {
+        assertFailsWith<IllegalArgumentException> { module.create(plugin, Component.empty(), 0) }
+        assertFailsWith<IllegalArgumentException> { module.create(plugin, Component.empty(), 7) }
+        assertFailsWith<IllegalArgumentException> { open(rows = 1).set(9, item(Material.STONE)) }
+    }
+
+    @Test
+    fun `opening and closing from a button waits for the next tick`() {
+        val menu = open()
+        val other = module.create(plugin, Component.text("Other"), 1)
+        menu.set(0, item(Material.STONE)) { other.open(it.player) }
+        other.set(0, item(Material.STONE)) { other.close(it.player) }
+
+        click(0)
+        assertSame(menu, holder())
+        tick()
+        assertSame(other, holder())
+        click(0)
+        tick()
+        assertNull(holder())
+    }
+
+    @Test
+    fun `disabling a plugin closes only its menus`() {
+        val menu = open()
+        val theirs = module.create(MockBukkit.createMockPlugin("Other"), Component.text("Theirs"), 1)
+        val second = server.addPlayer()
+        theirs.open(second)
+        tick()
+
+        server.pluginManager.disablePlugin(plugin)
+
+        assertNull(holder())
+        assertSame(theirs, second.openInventory.topInventory.holder)
+        menu.open(player)
+        tick()
+        assertNull(holder())
+    }
+
+    @Test
+    fun `a player who leaves has the menu closed`() {
+        open()
+
+        player.disconnect()
+
+        assertNull(holder())
+    }
+
+    @Test
+    fun `item names and lore are not italic`() {
+        val meta = item(Material.STONE, 3) {
+            name(Component.text("Name"))
+            lore(Component.text("Lore"), Component.text("Slanted").decorate(TextDecoration.ITALIC))
+            glow()
+        }.itemMeta
+
+        assertEquals(TextDecoration.State.FALSE, meta.displayName()?.decoration(TextDecoration.ITALIC))
+        assertEquals(
+            listOf(TextDecoration.State.FALSE, TextDecoration.State.TRUE),
+            meta.lore()?.map { it.decoration(TextDecoration.ITALIC) },
+        )
+        assertEquals(true, meta.enchantmentGlintOverride)
+        assertFailsWith<IllegalArgumentException> { item(Material.AIR) }
+    }
+}

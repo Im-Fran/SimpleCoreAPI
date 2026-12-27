@@ -4,7 +4,14 @@ import cl.franciscosolis.simplecoreapi.Platform
 import cl.franciscosolis.simplecoreapi.SimpleCoreAPI
 import cl.franciscosolis.simplecoreapi.module.ModuleManager
 import cl.franciscosolis.simplecoreapi.paper.modules.command.BrigadierCommands
+import org.bukkit.plugin.Plugin
 import org.bukkit.plugin.java.JavaPlugin
+
+/**
+ * The plugin modules register listeners and tasks with. Only tests replace it: MockBukkit cannot
+ * load the final [PaperBootstrap].
+ */
+internal var hostPlugin: () -> Plugin = { PaperBootstrap.instance }
 
 /**
  * Paper plugin that initializes SimpleCoreAPI.
