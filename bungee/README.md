@@ -123,6 +123,27 @@ The proxy cancels a plugin's tasks when it shuts down.
 
 ---
 
+## 📡 `MessagingModule`
+
+Messages between the proxy and its servers, which also need SimpleCoreAPI.
+
+```kotlin
+val messaging = requireModule<MessagingModule>()
+
+messaging.listen(this, "sync") { player, source, data -> }
+messaging.send(this, player, "sync", "hello".toByteArray())          // to the player's server
+messaging.sendToServer(this, server, "sync", "hello".toByteArray())  // false if it is empty
+```
+
+- Channels are `<plugin name>:<name>`, all on `simplecoreapi:main`. Pass a full `plugin:name` when the
+  other side is called differently.
+- **A connected player has to carry the message**: an empty server cannot be reached.
+- Up to about 32 KiB towards a server.
+- **Security:** SimpleCoreAPI consumes the channel from startup, even if the module is never
+  requested. Nothing on it is forwarded, and only messages from servers reach listeners.
+
+---
+
 ## 🔨 Build
 
 ```bash

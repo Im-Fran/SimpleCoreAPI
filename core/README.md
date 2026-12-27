@@ -220,6 +220,12 @@ updates.hangar("ProjectSlug", version)
 - `compareVersions(a, b)` is public: semantic order, leading `v` ignored, missing segments are zero,
   prereleases go before the final release.
 
+### Plugin messages
+
+`PluginMessages` (the envelope format of every platform's `MessagingModule`: `encode`, `decode`,
+size limits) and `ChannelListeners` live here. `decode` returns `null` for anything malformed,
+truncated or with trailing bytes.
+
 ---
 
 ## 🧪 Tests

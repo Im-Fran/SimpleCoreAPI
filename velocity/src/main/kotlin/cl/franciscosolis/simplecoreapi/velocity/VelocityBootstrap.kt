@@ -3,8 +3,11 @@ package cl.franciscosolis.simplecoreapi.velocity
 import cl.franciscosolis.simplecoreapi.Platform
 import cl.franciscosolis.simplecoreapi.SimpleCoreAPI
 import cl.franciscosolis.simplecoreapi.module.ModuleManager
+import cl.franciscosolis.simplecoreapi.velocity.modules.messaging.ChannelFilter
 import com.google.inject.Inject
 import com.velocitypowered.api.event.Subscribe
+import com.velocitypowered.api.event.connection.PluginMessageEvent
+import com.velocitypowered.api.event.player.ServerPostConnectEvent
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent
 import com.velocitypowered.api.plugin.annotation.DataDirectory
@@ -30,6 +33,19 @@ public class VelocityBootstrap @Inject constructor(
     public fun onProxyInitialize(event: ProxyInitializeEvent) {
         instance = this
         SimpleCoreAPI.init(Platform.VELOCITY, logger, dataDirectory.toFile())
+        // Instantiates no module: clients must not reach the messaging channel in any case.
+        ChannelFilter.install(server)
+    }
+
+    /** Runs last, so no other plugin lets a message of the messaging channel through again. */
+    @Subscribe(priority = Short.MIN_VALUE)
+    public fun onPluginMessage(event: PluginMessageEvent) {
+        ChannelFilter.onPluginMessage(event)
+    }
+
+    @Subscribe
+    public fun onServerPostConnect(event: ServerPostConnectEvent) {
+        ChannelFilter.onServerConnected(event)
     }
 
     /** Runs after the handlers of the other plugins, which may still use their modules. */
