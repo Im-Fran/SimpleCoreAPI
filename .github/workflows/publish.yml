@@ -29,14 +29,14 @@ jobs:
           [[ "$GITHUB_REF_NAME" =~ ^v[A-Za-z0-9.+_-]+$ ]] || { echo "::error::Tag no valido"; exit 1; }
           [[ -n "$CENTRAL_USERNAME" && -n "$CENTRAL_PASSWORD" ]] || { echo "::error::Faltan MAVEN_CENTRAL_USERNAME y MAVEN_CENTRAL_PASSWORD (token de Central Portal)"; exit 1; }
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Version desde el tag
         run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
