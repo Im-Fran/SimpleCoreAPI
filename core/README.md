@@ -200,6 +200,26 @@ db.async { query("SELECT name FROM users") { it.getString(1) } }
   database gets the open instance.
 - The password is left out of `MySqlConfig.toString()`.
 
+### `UpdateModule`
+
+Asks GitHub Releases, Modrinth or Hangar for the latest release. It never downloads anything.
+
+```kotlin
+val updates = requireModule<UpdateModule>()
+
+updates.github("Im-Fran", "SimpleCoreAPI", version)
+updates.modrinth("project-slug", version, loaders = listOf("paper"))
+updates.hangar("ProjectSlug", version)
+    .thenAccept { if (it.isUpdateAvailable) logger.info("${it.latestVersion}: ${it.url}") }
+```
+
+- Returns a `CompletableFuture<UpdateResult>` (`currentVersion`, `latestVersion`, `url`,
+  `isUpdateAvailable`) without blocking the caller. Callbacks do not run on the main thread.
+- Failures (network, unknown project, unexpected answer) complete the future exceptionally and log
+  nothing. Requests send `User-Agent: SimpleCoreAPI`.
+- `compareVersions(a, b)` is public: semantic order, leading `v` ignored, missing segments are zero,
+  prereleases go before the final release.
+
 ---
 
 ## 🧪 Tests
