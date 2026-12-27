@@ -181,6 +181,84 @@ tasks.runFor(this, player, delay = 2.seconds, retired = { /* they left */ }) { p
 
 ---
 
+## 🎒 Items
+
+```kotlin
+import cl.franciscosolis.simplecoreapi.paper.modules.item.item
+
+val sword = item(Material.DIAMOND_SWORD, amount = 1) {
+    name(Component.text("Excalibur", NamedTextColor.AQUA))
+    lore(Component.text("A sharp one"))
+    enchant(Enchantment.SHARPNESS, 5)
+    flags(ItemFlag.HIDE_ENCHANTS)
+    glow()
+    meta.isUnbreakable = true   // anything else, straight on the ItemMeta
+}
+```
+
+A plain function, not a module. Names and lore are not italic unless the component says so.
+
+---
+
+## 🗃 `MenuModule`
+
+```kotlin
+val menu = requireModule<MenuModule>().create(this, Component.text("Kits"), rows = 3)
+
+menu.set(13, item(Material.BREAD)) { click -> menu.close(click.player) }
+menu.filler = item(Material.GRAY_STAINED_GLASS_PANE)
+menu.paginate(buttons, previousItem = item(Material.ARROW), nextItem = item(Material.ARROW))
+menu.open(player)
+```
+
+- 1 to 6 rows. Changing a button redraws it for whoever is looking; `refresh()` redraws everything.
+  Nothing is polled.
+- Every click and drag is cancelled while a menu is open, on either inventory, so items cannot be
+  taken, added or duplicated. Actions only run for clicks on the menu itself.
+- A failing action is logged under the name of the owner plugin.
+- `open` and `close` happen on the next tick, so they are safe to call from a button. Use
+  `menu.close(player)` there rather than `player.closeInventory()`.
+- The content and page of a menu are shared by its viewers. Create one per player when they differ.
+- Menus close when their plugin is disabled or the player leaves.
+
+---
+
+## 💬 `DialogModule`
+
+Native client dialogs, built on Paper's **experimental** Dialog API.
+
+```kotlin
+val dialogs = requireModule<DialogModule>()
+
+dialogs.notice(this, player, Component.text("Welcome"), Component.text("Have fun"))
+
+dialogs.confirm(this, player, Component.text("Delete home?"), Component.text("It cannot be undone")) { yes ->
+    if (yes) deleteHome(player)
+}
+
+val fields = listOf(
+    FormField.Text("name", Component.text("Name"), maxLength = 16),
+    FormField.Toggle("public", Component.text("Public")),
+    FormField.Range("radius", Component.text("Radius"), min = 1f, max = 50f, step = 1f),
+    FormField.Option(
+        "color",
+        Component.text("Color"),
+        listOf(FormField.Choice("red", Component.text("Red")), FormField.Choice("blue", Component.text("Blue"))),
+    ),
+)
+dialogs.form(this, player, Component.text("New home"), fields) { values ->
+    createHome(player, values.text("name"), values.toggle("public"), values.number("radius"), values.text("color"))
+}
+```
+
+- Answers are bound to the player the dialog was shown to, count once and expire (`timeout`, five
+  minutes by default). Missing, mistyped, too long or out of range values drop the whole answer.
+- Callbacks run on the player's thread. They are dropped when the player leaves or the plugin is
+  disabled. Closing with Escape triggers no callback.
+- Only the latest dialog shown to a player can be answered.
+
+---
+
 ## 🔨 Build
 
 ```bash

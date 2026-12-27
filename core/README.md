@@ -166,6 +166,14 @@ main thread.
 
 ---
 
+## 💬 Dialog forms
+
+`FormField`, `FormValues` and `PendingResponses` are the platform independent half of the
+`DialogModule` of Paper and Spigot: field definitions, validation of what a client sends back, and
+single use answers bound to a player.
+
+---
+
 ## 🧪 Tests
 
 The core is tested without a Minecraft server:
