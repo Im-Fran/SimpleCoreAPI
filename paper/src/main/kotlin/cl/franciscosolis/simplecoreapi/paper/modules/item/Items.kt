@@ -6,6 +6,7 @@ import cl.franciscosolis.simplecoreapi.paper.modules.npc.Skin
 import com.destroystokyo.paper.profile.ProfileProperty
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.TextDecoration
+import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.OfflinePlayer
@@ -30,6 +31,19 @@ public class ItemBuilder internal constructor(
     /** Lore, one component per line. Lines are not italic unless they say so. */
     public fun lore(vararg lines: Component) {
         meta.lore(lines.map { it.upright() })
+    }
+
+    /**
+     * Display name in MiniMessage, gradients included. It is a template of yours: put what a player
+     * typed in it with `TextModule.parse` placeholders, never by concatenating.
+     */
+    public fun name(miniMessage: String) {
+        name(MiniMessage.miniMessage().deserialize(miniMessage))
+    }
+
+    /** Lore in MiniMessage, one line each. The same care as with [name]. */
+    public fun lore(vararg miniMessage: String) {
+        lore(*miniMessage.map(MiniMessage.miniMessage()::deserialize).toTypedArray())
     }
 
     /** Adds an enchantment, ignoring the vanilla level limits and compatibility. */
