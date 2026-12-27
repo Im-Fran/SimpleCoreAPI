@@ -95,7 +95,7 @@ El NPC aparece cuando el jugador recibe su chunk (`PlayerChunkLoadEvent`) y desa
 descarga (`PlayerChunkUnloadEvent`). El estado del espectador se olvida al salir, reaparecer o
 cambiar de mundo.
 
-- El id de entidad sale de `Bukkit.getUnsafe().nextEntityId()`.
+- El id de entidad sale de `Bukkit.getUnsafe().nextEntityId(world)`.
 - El UUID es aleatorio y de versión 2, para no chocar con cuentas reales.
 - Con `nameVisible = false` se envía, solo a los espectadores, un team del cliente que oculta el
   nombre. Si otro plugin ya pone ese nombre en un team, gana el último enviado.
