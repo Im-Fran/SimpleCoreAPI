@@ -1,19 +1,24 @@
 package cl.franciscosolis.simplecoreapi.paper
 
 import cl.franciscosolis.simplecoreapi.paper.modules.npc.Npc
+import cl.franciscosolis.simplecoreapi.paper.modules.npc.NpcClick
 import cl.franciscosolis.simplecoreapi.paper.modules.npc.NpcModule
 import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent
+import com.destroystokyo.paper.event.player.PlayerUseUnknownEntityEvent
 import io.papermc.paper.event.packet.PlayerChunkLoadEvent
 import io.papermc.paper.event.packet.PlayerChunkUnloadEvent
 import org.bukkit.Location
 import org.bukkit.event.player.PlayerChangedWorldEvent
 import org.bukkit.event.player.PlayerRespawnEvent
 import org.bukkit.event.world.WorldUnloadEvent
+import org.bukkit.inventory.EquipmentSlot
 import org.bukkit.plugin.Plugin
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.entity.PlayerMock
 import org.mockbukkit.mockbukkit.world.WorldMock
+import java.util.logging.Handler
+import java.util.logging.LogRecord
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -201,5 +206,97 @@ class NpcModuleTest {
         val failure = assertFailsWith<IllegalStateException> { broken.onEnable() }
 
         assertTrue("wrong version" in failure.message!!)
+    }
+
+    private val clicks = mutableListOf<NpcClick>()
+
+    private fun click(
+        npc: Npc,
+        attack: Boolean = false,
+        hand: EquipmentSlot = EquipmentSlot.HAND,
+        id: Int = npc.state.entityId,
+        who: PlayerMock = player,
+    ) = server.pluginManager.callEvent(PlayerUseUnknownEntityEvent(who, id, attack, hand, null))
+
+    private fun clickable(): Npc = visible().also { npc -> npc.onClick { clicks += it } }
+
+    private fun tick() = server.scheduler.performTicks(1)
+
+    @Test
+    fun `left and right clicks arrive`() {
+        val npc = clickable()
+
+        click(npc, attack = true)
+        tick()
+        click(npc)
+
+        assertEquals(listOf(true, false), clicks.map { it.isAttack })
+        assertEquals(listOf(player to npc), clicks.map { it.player to it.npc }.distinct())
+    }
+
+    @Test
+    fun `the off hand and unknown ids run nothing`() {
+        val npc = clickable()
+
+        click(npc, hand = EquipmentSlot.OFF_HAND)
+        click(npc, id = -1)
+
+        assertEquals(0, clicks.size)
+    }
+
+    @Test
+    fun `a player clicks once per tick`() {
+        val npc = clickable()
+
+        click(npc)
+        click(npc)
+        assertEquals(1, clicks.size)
+        tick()
+        click(npc)
+
+        assertEquals(2, clicks.size)
+    }
+
+    @Test
+    fun `who does not see it, or is too far, is ignored`() {
+        val npc = clickable()
+        val stranger = server.addPlayer()
+        stranger.teleport(here())
+
+        click(npc, who = stranger)
+        player.teleport(here(7.0))
+        click(npc)
+
+        assertEquals(0, clicks.size)
+    }
+
+    @Test
+    fun `a click can remove the NPC`() {
+        val npc = visible()
+        npc.onClick { it.npc.remove() }
+
+        click(npc)
+        tick()
+        click(npc)
+
+        assertEquals(listOf("despawn:$name:Guide"), platform.take())
+    }
+
+    @Test
+    fun `a failing click is logged to the owner`() {
+        val records = mutableListOf<LogRecord>()
+        plugin.logger.addHandler(object : Handler() {
+            override fun publish(record: LogRecord) {
+                records += record
+            }
+            override fun flush() {}
+            override fun close() {}
+        })
+        val npc = visible()
+        npc.onClick { error("boom") }
+
+        click(npc)
+
+        assertEquals("boom", records.single().thrown.message)
     }
 }

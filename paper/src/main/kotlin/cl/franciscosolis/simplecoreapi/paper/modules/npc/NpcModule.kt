@@ -3,6 +3,7 @@ package cl.franciscosolis.simplecoreapi.paper.modules.npc
 import cl.franciscosolis.simplecoreapi.module.Module
 import cl.franciscosolis.simplecoreapi.paper.hostPlugin
 import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent
+import com.destroystokyo.paper.event.player.PlayerUseUnknownEntityEvent
 import io.papermc.paper.event.packet.PlayerChunkLoadEvent
 import io.papermc.paper.event.packet.PlayerChunkUnloadEvent
 import org.bukkit.Bukkit
@@ -16,8 +17,13 @@ import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerChangedWorldEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.event.world.WorldUnloadEvent
+import org.bukkit.inventory.EquipmentSlot
 import org.bukkit.plugin.Plugin
 import java.util.UUID
+import java.util.logging.Level
+
+/** Farther than any reach, to drop clicks a modified client makes up. */
+private const val MAX_CLICK_DISTANCE = 6.0
 
 /**
  * Lobby NPCs: fake players that clients, and their mods, take for real ones.
@@ -40,6 +46,9 @@ public class NpcModule internal constructor(private val factory: () -> NpcPlatfo
 
     /** By entity id. */
     private val npcs = LinkedHashMap<Int, Npc>()
+
+    /** The tick of the last click of each player. */
+    private val lastClicks = mutableMapOf<Player, Int>()
 
     override fun onEnable() {
         // A wrong server version shows up as anything, including a missing class.
@@ -112,6 +121,19 @@ public class NpcModule internal constructor(private val factory: () -> NpcPlatfo
         }
     }
 
+    private fun click(player: Player, entityId: Int, isAttack: Boolean) {
+        val npc = npcs[entityId] ?: return
+        // The id comes from the client.
+        if (player !in npc.viewers || player.world != npc.state.location.world) return
+        if (player.location.distanceSquared(npc.state.location) > MAX_CLICK_DISTANCE * MAX_CLICK_DISTANCE) return
+        // One click of the mouse can arrive as several events.
+        if (lastClicks.put(player, Bukkit.getCurrentTick()) == Bukkit.getCurrentTick()) return
+        val action = npc.clickAction ?: return
+        runCatching { action(NpcClick(player, npc, isAttack)) }.onFailure {
+            npc.owner.logger.log(Level.SEVERE, "Click on NPC ${npc.name} failed", it)
+        }
+    }
+
     private fun show(npc: Npc, player: Player) {
         if (npc.viewers.add(player)) platform.spawn(player, npc.state)
     }
@@ -149,8 +171,14 @@ public class NpcModule internal constructor(private val factory: () -> NpcPlatfo
         }
 
         @EventHandler
+        fun onClick(event: PlayerUseUnknownEntityEvent) {
+            if (event.hand == EquipmentSlot.HAND) click(event.player, event.entityId, event.isAttack)
+        }
+
+        @EventHandler
         fun onQuit(event: PlayerQuitEvent) {
             npcs.values.forEach { it.viewers.remove(event.player) }
+            lastClicks.remove(event.player)
         }
 
         @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
