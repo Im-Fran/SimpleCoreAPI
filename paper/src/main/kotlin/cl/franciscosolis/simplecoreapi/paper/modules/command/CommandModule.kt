@@ -1,6 +1,7 @@
 package cl.franciscosolis.simplecoreapi.paper.modules.command
 
 import cl.franciscosolis.simplecoreapi.module.Module
+import cl.franciscosolis.simplecoreapi.paper.PaperBootstrap
 import io.papermc.paper.command.brigadier.Commands
 import org.bukkit.Bukkit
 import org.bukkit.command.Command
@@ -54,6 +55,7 @@ public class CommandModule : Module {
      * @param tabCompleter completion suggestions, or `null` to offer none.
      * @return the registered command, usable with [unregisterCommand].
      */
+    @Synchronized
     public fun registerCommand(
         plugin: Plugin,
         name: String,
@@ -111,6 +113,7 @@ public class CommandModule : Module {
     }
 
     /** Removes a command that [plugin] registered with [registerCommand]. @return `true` if it existed. */
+    @Synchronized
     public fun unregisterCommand(plugin: Plugin, name: String): Boolean {
         val command = registered.remove(plugin to name.lowercase()) ?: return false
         remove(command)
@@ -119,8 +122,10 @@ public class CommandModule : Module {
     }
 
     /** Names of the commands registered with [registerCommand], from every plugin. */
-    public val commands: Set<String> get() = registered.keys.map { it.second }.toSet()
+    public val commands: Set<String>
+        @Synchronized get() = registered.keys.map { it.second }.toSet()
 
+    @Synchronized
     override fun onOwnerDisable(owner: Any) {
         val keys = registered.keys.filter { it.first == owner }
         keys.forEach { key -> registered.remove(key)?.let(::remove) }
@@ -129,6 +134,7 @@ public class CommandModule : Module {
         if (keys.isNotEmpty() || labels.isNotEmpty()) refreshClients()
     }
 
+    @Synchronized
     override fun onDisable() {
         registered.values.forEach { remove(it) }
         registered.clear()
@@ -144,9 +150,21 @@ public class CommandModule : Module {
         map.filterValues { it == command }.keys.forEach { map.remove(it) }
     }
 
-    /** Without this the client keeps suggesting the previous command list. */
+    /**
+     * Without this the client keeps suggesting the previous command list.
+     *
+     * On Folia a player may only be touched from its own region: the others get the update through
+     * their scheduler. On Paper the main thread owns every player.
+     */
     private fun refreshClients() {
-        Bukkit.getOnlinePlayers().forEach { it.updateCommands() }
+        Bukkit.getOnlinePlayers().forEach { player ->
+            if (Bukkit.isOwnedByCurrentRegion(player)) {
+                player.updateCommands()
+            } else {
+                // A player that is leaving needs no update, hence no retired callback.
+                player.scheduler.run(PaperBootstrap.instance, { player.updateCommands() }, null)
+            }
+        }
     }
 
     /** Paper exposes the CommandMap as API, unlike Spigot. */
