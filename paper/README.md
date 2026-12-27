@@ -292,8 +292,9 @@ dialogs.form(this, player, Component.text("New home"), fields) { values ->
 - Answers are bound to the player the dialog was shown to, count once and expire (`timeout`, five
   minutes by default). Missing, mistyped, too long or out of range values drop the whole answer.
 - Callbacks run on the player's thread. They are dropped when the player leaves or the plugin is
-  disabled. Closing with Escape triggers no callback in a form; in a
-  confirmation the client may count it as the no button.
+  disabled. Closing a form with Escape triggers no callback.
+- In a confirmation, **Escape counts as the no button** (`false`): do not hang anything destructive
+  on `false`.
 - Only the latest dialog shown to a player can be answered.
 
 ---

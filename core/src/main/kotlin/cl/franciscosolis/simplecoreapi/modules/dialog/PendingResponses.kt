@@ -24,7 +24,8 @@ public class PendingResponses<H : Any>(private val nanoTime: () -> Long = System
     public fun register(owner: Any, player: UUID, timeout: Duration, handler: H): UUID {
         require(timeout.isPositive()) { "Invalid timeout: $timeout" }
         val now = nanoTime()
-        // A dialog closed with Escape never answers: expired ones are dropped here, without timers.
+        // Some dialogs are never answered, such as a form closed with Escape:
+        // expired ones are dropped here, without timers.
         entries.values.removeIf { now - it.created >= it.timeout }
         val id = UUID.randomUUID()
         entries[player] = Entry(id, owner, now, timeout.inWholeNanoseconds, handler)
