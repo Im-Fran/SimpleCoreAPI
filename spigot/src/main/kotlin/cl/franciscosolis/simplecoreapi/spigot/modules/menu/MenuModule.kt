@@ -12,6 +12,7 @@ import org.bukkit.event.inventory.ClickType
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryDragEvent
 import org.bukkit.event.inventory.InventoryOpenEvent
+import org.bukkit.event.inventory.InventoryType
 import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.plugin.Plugin
 import java.util.logging.Level
@@ -40,6 +41,13 @@ public class MenuModule : Module {
     public fun create(plugin: Plugin, title: String, rows: Int): Menu {
         require(rows in 1..6) { "A menu has 1 to 6 rows, not $rows" }
         return Menu(plugin, title, rows)
+    }
+
+    /** A new menu shaped as [layout], owned by [plugin]. */
+    public fun create(plugin: Plugin, title: String, layout: MenuLayout): Menu = when (layout) {
+        MenuLayout.CHEST -> create(plugin, title, 3)
+        MenuLayout.WORKBENCH -> Menu(plugin, title, 0, InventoryType.WORKBENCH)
+        MenuLayout.FURNACE -> Menu(plugin, title, 0, InventoryType.FURNACE)
     }
 
     override fun onOwnerDisable(owner: Any) {

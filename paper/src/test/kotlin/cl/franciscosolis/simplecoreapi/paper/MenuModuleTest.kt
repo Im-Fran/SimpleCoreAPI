@@ -6,7 +6,9 @@ import cl.franciscosolis.simplecoreapi.modules.menu.frames
 import cl.franciscosolis.simplecoreapi.paper.modules.item.item
 import cl.franciscosolis.simplecoreapi.paper.modules.menu.Menu
 import cl.franciscosolis.simplecoreapi.paper.modules.menu.MenuButton
+import cl.franciscosolis.simplecoreapi.paper.modules.menu.MenuLayout
 import cl.franciscosolis.simplecoreapi.paper.modules.menu.MenuModule
+import cl.franciscosolis.simplecoreapi.paper.modules.menu.MenuTab
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Material
@@ -408,5 +410,75 @@ class MenuModuleTest {
     @Test
     fun `a period shorter than a tick is rejected`() {
         assertFailsWith<IllegalArgumentException> { animated().animate(0, 10.milliseconds, render = cycle) }
+    }
+
+    private fun tabbed(vararg sizes: Int): Menu {
+        val menu = open()
+        val materials = listOf(Material.STONE, Material.DIRT, Material.APPLE)
+        val tabs = sizes.mapIndexed { index, size ->
+            MenuTab(item(materials[index % 3]), List(size) { MenuButton(item(materials[index % 3])) })
+        }
+        menu.tabs(tabs, item(Material.ARROW), item(Material.ARROW))
+        return menu
+    }
+
+    @Test
+    fun `tabs sit centered on the first row and switch the list below`() {
+        val menu = tabbed(12, 2)
+
+        assertEquals(Material.STONE, menu.inventory.getItem(3)?.type)
+        assertEquals(Material.DIRT, menu.inventory.getItem(5)?.type)
+        assertEquals(Material.STONE, menu.inventory.getItem(9)?.type)
+        assertEquals(2, menu.pageCount)
+
+        menu.page = 1
+        click(5)
+
+        assertEquals(0, menu.page)
+        assertEquals(1, menu.pageCount)
+        assertEquals(Material.DIRT, menu.inventory.getItem(9)?.type)
+        assertNull(menu.inventory.getItem(11))
+    }
+
+    @Test
+    fun `an empty tab keeps the tab row, and search works inside a tab`() {
+        val menu = tabbed(0, 3)
+        assertNull(menu.inventory.getItem(9))
+        assertEquals(Material.DIRT, menu.inventory.getItem(5)?.type)
+
+        click(5)
+        menu.filter("nothing")
+
+        assertNull(menu.inventory.getItem(9))
+        assertEquals(Material.STONE, menu.inventory.getItem(3)?.type)
+    }
+
+    @Test
+    fun `there are one to seven tabs, and they need three rows`() {
+        val tab = MenuTab(item(Material.STONE), emptyList())
+        val arrow = item(Material.ARROW)
+
+        assertFailsWith<IllegalArgumentException> { open().tabs(emptyList(), arrow, arrow) }
+        assertFailsWith<IllegalArgumentException> { open().tabs(List(8) { tab }, arrow, arrow) }
+        assertFailsWith<IllegalStateException> { open(2).tabs(listOf(tab), arrow, arrow) }
+    }
+
+    @Test
+    fun `a workbench menu is locked too, and does not paginate`() {
+        // MockBukkit takes the holder of a furnace for a block: that layout is checked on a server.
+        listOf(MenuLayout.WORKBENCH to 10).forEach { (layout, size) ->
+            val menu = module.create(plugin, Component.text("x"), layout)
+            var clicks = 0
+            menu.set(0, item(Material.STONE)) { clicks++ }
+            menu.open(player)
+            tick()
+
+            assertEquals(size, menu.size)
+            assertTrue(click(0).isCancelled)
+            assertEquals(1, clicks)
+            assertFailsWith<IllegalStateException> {
+                menu.paginate(emptyList(), item(Material.ARROW), item(Material.ARROW))
+            }
+        }
     }
 }

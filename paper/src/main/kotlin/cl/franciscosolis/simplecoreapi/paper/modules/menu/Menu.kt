@@ -10,6 +10,7 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
+import org.bukkit.event.inventory.InventoryType
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.InventoryHolder
 import org.bukkit.inventory.ItemStack
@@ -48,6 +49,21 @@ public class MenuButton(public val item: ItemStack, public val action: ((MenuCli
     }
 }
 
+/** A tab of [Menu.tabs]: its [icon] and the buttons it shows. */
+public class MenuTab(public val icon: ItemStack, public val buttons: List<MenuButton>)
+
+/** The shape of a menu. */
+public enum class MenuLayout {
+    /** A chest of 3 rows. */
+    CHEST,
+
+    /** A crafting table: slot 0 is the result, 1 to 9 the grid. */
+    WORKBENCH,
+
+    /** A furnace: slot 0 is the input, 1 the fuel, 2 the output. */
+    FURNACE,
+}
+
 /** A click on a button of [menu]. */
 public class MenuClick(
     public val player: Player,
@@ -70,7 +86,9 @@ public class Menu internal constructor(
     /** The plugin that owns the menu. */
     public val plugin: Plugin,
     title: Component,
+    /** Rows of a chest, 0 in other layouts. */
     public val rows: Int,
+    type: InventoryType? = null,
 ) : InventoryHolder {
 
     private val buttons = HashMap<Int, MenuButton>()
@@ -82,10 +100,19 @@ public class Menu internal constructor(
     private var previous: MenuButton? = null
     private var next: MenuButton? = null
 
-    /** Number of slots. */
-    public val size: Int = rows * 9
+    private val inventory: Inventory =
+        if (type == null) Bukkit.createInventory(this, rows * 9, title) else Bukkit.createInventory(this, type, title)
 
-    private val inventory: Inventory = Bukkit.createInventory(this, size, title)
+    /** Number of slots. */
+    public val size: Int = inventory.size
+
+    private var tabList: List<MenuTab> = emptyList()
+    private var selected = 0
+    private var tabButtons: Map<Int, MenuButton> = emptyMap()
+
+    /** First slot of the paginated list, and how many it holds. */
+    private val start get() = if (tabList.isEmpty()) 0 else 9
+    private val perPage get() = size - 9 - start
 
     override fun getInventory(): Inventory = inventory
 
@@ -113,7 +140,7 @@ public class Menu internal constructor(
 
     /** Number of pages, at least 1. */
     public val pageCount: Int
-        get() = if (visible.isEmpty()) 1 else (visible.size - 1) / (size - 9) + 1
+        get() = if (visible.isEmpty()) 1 else (visible.size - 1) / perPage + 1
 
     public operator fun set(slot: Int, button: MenuButton) {
         checkSlot(slot)
@@ -159,7 +186,43 @@ public class Menu internal constructor(
      * a slot take precedence. Needs at least 2 rows. Calling it again replaces the list.
      */
     public fun paginate(buttons: List<MenuButton>, previousItem: ItemStack, nextItem: ItemStack) {
-        check(rows > 1) { "Pagination needs at least 2 rows" }
+        check(rows > 1) { "Pagination needs a chest of at least 2 rows" }
+        tabList = emptyList()
+        tabButtons = emptyMap()
+        list(buttons, previousItem, nextItem)
+    }
+
+    /**
+     * Like [paginate], with up to 7 tabs centered on the first row that choose which buttons are
+     * listed. The first one starts selected. Needs a chest of at least 3 rows.
+     */
+    public fun tabs(tabs: List<MenuTab>, previousItem: ItemStack, nextItem: ItemStack) {
+        check(rows > 2) { "Tabs need a chest of at least 3 rows" }
+        require(tabs.size in 1..TAB_SLOTS.size) { "There are 1 to 7 tabs, not ${tabs.size}" }
+        tabList = tabs.toList()
+        selected = 0
+        drawTabs()
+        list(tabList[0].buttons, previousItem, nextItem)
+    }
+
+    private fun drawTabs() {
+        tabButtons = TAB_SLOTS[tabList.size - 1].zip(tabList.indices).associate { (slot, index) ->
+            val icon = tabList[index].icon.clone()
+            if (index == selected) icon.itemMeta = icon.itemMeta?.apply { setEnchantmentGlintOverride(true) }
+            slot to MenuButton(icon) { select(index) }
+        }
+    }
+
+    private fun select(index: Int) {
+        selected = index
+        drawTabs()
+        paged = tabList[index].buttons.toList()
+        visible = matching()
+        page = 0
+        animateViewers()
+    }
+
+    private fun list(buttons: List<MenuButton>, previousItem: ItemStack, nextItem: ItemStack) {
         paged = buttons.toList()
         previous = MenuButton(previousItem) { page-- }
         next = MenuButton(nextItem) { page++ }
@@ -205,11 +268,12 @@ public class Menu internal constructor(
 
     internal fun buttonAt(slot: Int): MenuButton? {
         buttons[slot]?.let { return it }
-        if (paged.isEmpty()) return null // paginate was never called
-        val perPage = size - 9
+        // Neither paginate nor tabs was called.
+        if (previous == null) return null
         return when {
-            slot < perPage -> visible.getOrNull(page * perPage + slot)
-            slot == perPage && page > 0 -> previous
+            slot < start -> tabButtons[slot]
+            slot < size - 9 -> visible.getOrNull(page * perPage + slot - start)
+            slot == size - 9 && page > 0 -> previous
             slot == size - 1 && page < pageCount - 1 -> next
             else -> null
         }
@@ -303,5 +367,11 @@ public class Menu internal constructor(
 
     private companion object {
         const val MAX_QUERY = 64
+
+        /** Where the tabs go, by how many there are. */
+        val TAB_SLOTS = listOf(
+            listOf(4), listOf(3, 5), listOf(3, 4, 5), listOf(2, 3, 5, 6), listOf(2, 3, 4, 5, 6),
+            listOf(1, 2, 3, 5, 6, 7), listOf(1, 2, 3, 4, 5, 6, 7),
+        )
     }
 }

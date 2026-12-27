@@ -400,6 +400,23 @@ A paginated menu can be searched by item name, lore or material:
 menu.search(49, item(Material.COMPASS), Component.text("Search")) // on Spigot the title is a String
 ```
 
+#### Colors, animation and ready made views
+
+```kotlin
+item(Material.CLOCK) { name("<gradient:#ffcc00:#ff5500>Shop</gradient>") } // MiniMessage on Paper
+item(Material.CLOCK) { name(colored("<gradient:#ffcc00:#ff5500>Shop</gradient>")) } // Spigot
+
+menu.animate(13, 100.milliseconds) { step ->
+    item(Material.CLOCK) { name(TextEffects.wave("Shop", step, NamedTextColor.GOLD, NamedTextColor.WHITE)) }
+}
+menu.animate(14, 500.milliseconds, render = frames(ruby, emerald, diamond))
+menu.animateTitle(100.milliseconds) { step -> TextEffects.fade("Sale", step, NamedTextColor.RED, NamedTextColor.YELLOW) }
+```
+
+Animations run only while someone looks at the menu. `menu.tabs(...)` adds categories, and
+`create(plugin, title, MenuLayout.WORKBENCH)` or `FURNACE` shape it differently. `ViewsModule` has
+`confirm`, `pickMaterial`, `pickEntity`, `pickTime`, `pickTicks` and `pickDateTime`.
+
 ### `PlaceholderModule` — Paper and Spigot
 
 Registers PlaceholderAPI placeholders and fills them in texts. PlaceholderAPI is optional: without it
