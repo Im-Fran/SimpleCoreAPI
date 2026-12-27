@@ -25,13 +25,13 @@ not a single instance in memory: the first call to `requireModule<T>()` creates 
 every plugin shares the same one. A server that only touches files never instantiates the networking
 module.
 
-The core (`simplecoreapi-core`) has no Minecraft dependencies and works in any JVM project: its 29
+The core (`simplecoreapi-core`) has no Minecraft dependencies and works in any JVM project: its 41
 tests run without starting a server.
 
 ```kotlin
 val commands = requireModule<CommandModule>()
 
-commands.registerCommand("login", aliases = listOf("l"), permission = "simpleauth.login") { sender, args ->
+commands.registerCommand(this, "login", aliases = listOf("l"), permission = "simpleauth.login") { sender, args ->
     sender.sendPlainMessage("Usage: /login <password>")
 }
 ```
@@ -49,12 +49,14 @@ commands.registerCommand("login", aliases = listOf("l"), permission = "simpleaut
 - **Third-party modules with zero setup** — Any class implementing `Module` with a no-argument
   constructor works, no matter which jar it comes from. Your plugins can expose modules to each
   other.
-- **`FilesModule`** — YAML and JSON configuration with dot-separated paths, per-file caching and
-  defaults that never overwrite what the user customized.
+- **`FilesModule`** — YAML and JSON configuration in each plugin's own folder, with dot-separated
+  paths, atomic saves and defaults that never overwrite what the user customized.
 - **`CompressionModule`** — Zip, unzip and gzip on top of `java.util.zip`, with zip slip protection.
 - **`NetworkingModule`** — HTTP and downloads on the JDK `HttpClient`, no dependencies.
 - **`CommandModule`** — Register commands at runtime without declaring them in your descriptor. Same
   signature on all three platforms, plus Brigadier access on Paper.
+- **Ownership** — Commands and files belong to the plugin that asks for them, and are released when
+  it is disabled.
 - **Relocated dependencies** — `snakeyaml` and `gson` ship under
   `cl.franciscosolis.simplecoreapi.libs` so they never clash with the server's own copies.
 
@@ -66,7 +68,7 @@ commands.registerCommand("login", aliases = listOf("l"), permission = "simpleaut
 |-------|-----------|
 | Language | Kotlin 2.4.20, Java 25 toolchain |
 | Build | Gradle 9.7.1 (multi-project, version catalog) |
-| Server | Paper API 26.2, Spigot-API 26.2-R0.1, BungeeCord API 26.1-R0.1 |
+| Server | Paper API 26.3, Spigot-API 26.3-R0.1, BungeeCord API 26.1-R0.1 |
 | Serialization | snakeyaml 2.7, gson 2.14.0 (relocated) |
 | Tests | JUnit 6.1.3 + kotlin-test |
 | Packaging | Shadow 9.6.1 |
@@ -80,7 +82,7 @@ commands.registerCommand("login", aliases = listOf("l"), permission = "simpleaut
 To **run** SimpleCoreAPI on your server:
 
 - **Java 25** or newer
-- **Paper 26.2+**, **Spigot 26.2+** or a recent **BungeeCord**
+- **Paper 26.3+**, **Spigot 26.3+** or a recent **BungeeCord**
 
 To **build** this repository:
 
@@ -176,7 +178,7 @@ class SimpleAuth : JavaPlugin() {
 
     override fun onEnable() {
         val files = requireModule<FilesModule>()          // instantiated now
-        val config = files.yaml("config.yml", mapOf("attempts" to 3))
+        val config = files.yaml(this, "config.yml", mapOf("attempts" to 3))
 
         val commands = requireModule<CommandModule>()     // instantiated now
         val sameFiles = requireModule<FilesModule>()      // returns the previous instance
@@ -211,6 +213,10 @@ class EconomyModule : Module {
 `onEnable` runs exactly once, right after instantiation. `onDisable` runs on server shutdown in
 reverse load order, so a module is always disabled before the ones it depends on.
 
+A module that keeps something on behalf of other plugins can also override
+`onOwnerDisable(owner: Any)` to release it. On Paper and Spigot it is called whenever a plugin is
+disabled; BungeeCord only disables plugins on shutdown.
+
 > **Known limitation.** The registry is global and lives as long as SimpleCoreAPI is enabled. If you
 > reload a third-party plugin with `/reload`, its module stays around pointing at the old
 > classloader. `/reload` is already discouraged and broken on Paper and Spigot: restart the server.
@@ -223,7 +229,7 @@ reverse load order, so a module is always disabled before the ones it depends on
 
 ```kotlin
 val files = requireModule<FilesModule>()
-val config = files.yaml("config.yml", defaults = mapOf("locale" to "en", "debug" to false))
+val config = files.yaml(this, "config.yml", defaults = mapOf("locale" to "en", "debug" to false))
 
 config.getString("locale")            // "en"
 config.getInt("limits.players", 20)   // default value when the path does not exist
@@ -231,8 +237,10 @@ config["limits.players"] = 50
 config.save()
 ```
 
-Files are cached by path, so two plugins opening the same configuration see each other's changes.
-`JsonFile` works the same way (`files.json("data.json")`).
+`yaml(plugin, path)` and `json(plugin, path)` keep the file in that plugin's data folder; import them
+from your platform's `modules.files` package, such as
+`cl.franciscosolis.simplecoreapi.paper.modules.files.yaml`. Without a plugin, `files.yaml("x.yml")`
+opens a file in `plugins/SimpleCoreAPI`, **shared by every plugin**: use it only on purpose.
 
 ### `CompressionModule` — core
 
@@ -264,10 +272,14 @@ Registers commands without declaring them in your descriptor, at any time and no
 startup. The signature is the same on all three platforms; the `sender` is always the native type of
 each one, with no conversion layers in between.
 
+Every command belongs to the plugin passed first: it is also reachable as `<plugin>:<name>`, a name
+another plugin holds is never taken from it, and it is removed when its plugin is disabled.
+
 ```kotlin
 val commands = requireModule<CommandModule>()
 
 commands.registerCommand(
+    plugin = this,
     name = "login",
     aliases = listOf("l"),
     permission = "simpleauth.login",
@@ -276,14 +288,14 @@ commands.registerCommand(
     sender.sendPlainMessage("Usage: /login <password>")
 }
 
-commands.unregisterCommand("login")
+commands.unregisterCommand(this, "login")
 ```
 
 On **Paper** you also get direct Brigadier access, with typed arguments and native client-side
 suggestions:
 
 ```kotlin
-commands.registerBrigadier { registrar ->
+commands.registerBrigadier(this) { registrar ->
     registrar.register(
         Commands.literal("greet")
             .then(
@@ -310,8 +322,8 @@ reload; use `registerCommand` for those cases.
 | Module | Published artifact | Contents |
 |---|---|---|
 | [`core`](core) | `simplecoreapi-core` | Module registry and the modules with no Minecraft dependencies |
-| [`paper`](paper) | `simplecoreapi-paper` | Paper 26.2 bootstrap and modules |
-| [`spigot`](spigot) | `simplecoreapi-spigot` | Spigot 26.2 bootstrap and modules |
+| [`paper`](paper) | `simplecoreapi-paper` | Paper 26.3 bootstrap and modules |
+| [`spigot`](spigot) | `simplecoreapi-spigot` | Spigot 26.3 bootstrap and modules |
 | [`bungee`](bungee) | `simplecoreapi-bungee` | BungeeCord bootstrap and modules |
 | `dist` | — | Universal jar with all three platforms and `kotlin-stdlib` |
 | `example-plugin` | — | Example plugin, end-to-end verification |

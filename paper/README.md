@@ -6,7 +6,7 @@
 
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue)](../LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/Im-Fran/SimpleCoreAPI/ci.yml?label=CI)](https://github.com/Im-Fran/SimpleCoreAPI/actions/workflows/ci.yml)
-[![Paper](https://img.shields.io/badge/paper-26.2-blue)](https://papermc.io)
+[![Paper](https://img.shields.io/badge/paper-26.3-blue)](https://papermc.io)
 
 </div>
 
@@ -22,6 +22,7 @@ It adds:
 
 - **`PaperBootstrap`**: the `JavaPlugin` that `paper-plugin.yml` points to in the universal jar.
 - **`CommandModule`**: registers commands at runtime, plus direct Brigadier access.
+- **`FilesModule` extensions**: `yaml(plugin, ...)` and `json(plugin, ...)`.
 
 ---
 
@@ -54,7 +55,8 @@ dependencies:
 
 | Phase | What it does |
 |---|---|
-| `onEnable` | `SimpleCoreAPI.init(Platform.PAPER, logger, dataFolder)` and installs the Brigadier `COMMANDS` lifecycle hook |
+| `onEnable` | `SimpleCoreAPI.init(Platform.PAPER, logger, dataFolder)`, listens to `PluginDisableEvent` and installs the Brigadier `COMMANDS` lifecycle hook |
+| Another plugin disables | `ModuleManager.releaseOwner(plugin)`, and `FilesModule` forgets its folder |
 | `onDisable` | `ModuleManager.disableAll()`, then `SimpleCoreAPI.reset()` |
 
 It loads no modules. It installs the Brigadier hook at startup because Paper only accepts lifecycle
@@ -65,17 +67,34 @@ hook itself instantiates nothing.
 
 ---
 
+## 📄 Plugin files
+
+```kotlin
+import cl.franciscosolis.simplecoreapi.paper.modules.files.json
+import cl.franciscosolis.simplecoreapi.paper.modules.files.yaml
+
+val files = requireModule<FilesModule>()
+val config = files.yaml(this, "config.yml", mapOf("locale" to "en"))   // in your data folder
+val data = files.json(this, "data.json")
+```
+
+See [`core`](../core) for everything `FilesModule` does.
+
+---
+
 ## ⌨️ `CommandModule`
 
 ### Simple commands: any time
 
 Same signature as on Spigot and BungeeCord. The command goes into the server's `CommandMap` under
-the `simplecoreapi:` fallback prefix, and you don't need to declare it in your descriptor.
+your plugin's name as fallback prefix (`myplugin:login`), and you don't need to declare it in your
+descriptor.
 
 ```kotlin
 val commands = requireModule<CommandModule>()
 
 commands.registerCommand(
+    plugin = this,
     name = "login",
     aliases = listOf("l"),
     permission = "simpleauth.login",   // checked by Bukkit before the executor runs
@@ -86,11 +105,13 @@ commands.registerCommand(
     sender.sendPlainMessage("Usage: /login <password>")
 }
 
-commands.unregisterCommand("login")
+commands.unregisterCommand(this, "login")
 commands.commands   // names registered through registerCommand
 ```
 
-- Registering a name that already exists replaces the previous command.
+- Registering a name again from the same plugin replaces the command. A name another plugin holds
+  is not taken from it: yours stays reachable as `<plugin>:<name>`.
+- When a plugin is disabled, its commands (simple and Brigadier) are removed.
 - After each register or unregister, online players get their command list refreshed
   (`updateCommands()`), so tab completion stays accurate.
 - Unregistering really removes the entry from `knownCommands`, so the old command is no longer
@@ -99,7 +120,7 @@ commands.commands   // names registered through registerCommand
 ### Brigadier: during `onEnable`
 
 ```kotlin
-commands.registerBrigadier { registrar ->
+commands.registerBrigadier(this) { registrar ->
     registrar.register(
         Commands.literal("greet")
             .then(
@@ -114,6 +135,8 @@ commands.registerBrigadier { registrar ->
     )
 }
 ```
+
+The commands are attributed to the plugin you pass, namespace included.
 
 The builder runs again on every `COMMANDS` event, so these commands survive datapack reloads. Paper
 fires that event after plugins are enabled, so **call `registerBrigadier` from your plugin's

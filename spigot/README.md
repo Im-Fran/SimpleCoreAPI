@@ -6,7 +6,7 @@
 
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue)](../LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/Im-Fran/SimpleCoreAPI/ci.yml?label=CI)](https://github.com/Im-Fran/SimpleCoreAPI/actions/workflows/ci.yml)
-[![Spigot](https://img.shields.io/badge/spigot-26.2-orange)](https://www.spigotmc.org)
+[![Spigot](https://img.shields.io/badge/spigot-26.3-orange)](https://www.spigotmc.org)
 
 </div>
 
@@ -22,6 +22,7 @@ It adds:
 
 - **`SpigotBootstrap`**: the `JavaPlugin` that `plugin.yml` points to in the universal jar.
 - **`CommandModule`**: registers commands at runtime.
+- **`FilesModule` extensions**: `yaml(plugin, ...)` and `json(plugin, ...)`.
 
 ---
 
@@ -46,11 +47,27 @@ depend: [ SimpleCoreAPI ]
 
 | Phase | What it does |
 |---|---|
-| `onEnable` | `SimpleCoreAPI.init(Platform.SPIGOT, logger, dataFolder)` |
+| `onEnable` | `SimpleCoreAPI.init(Platform.SPIGOT, logger, dataFolder)` and listens to `PluginDisableEvent` |
+| Another plugin disables | `ModuleManager.releaseOwner(plugin)`, and `FilesModule` forgets its folder |
 | `onDisable` | `ModuleManager.disableAll()`, then `SimpleCoreAPI.reset()` |
 
 It loads no modules: each one is created the first time a plugin requests it.
 `SpigotBootstrap.instance` gives access to the plugin instance once the server has enabled it.
+
+---
+
+## 📄 Plugin files
+
+```kotlin
+import cl.franciscosolis.simplecoreapi.spigot.modules.files.json
+import cl.franciscosolis.simplecoreapi.spigot.modules.files.yaml
+
+val files = requireModule<FilesModule>()
+val config = files.yaml(this, "config.yml", mapOf("locale" to "en"))   // in your data folder
+val data = files.json(this, "data.json")
+```
+
+See [`core`](../core) for everything `FilesModule` does.
 
 ---
 
@@ -63,6 +80,7 @@ Registers commands at any time, including long after startup, without declaring 
 val commands = requireModule<CommandModule>()
 
 commands.registerCommand(
+    plugin = this,
     name = "login",
     aliases = listOf("l"),
     permission = "simpleauth.login",   // checked by Bukkit before the executor runs
@@ -73,12 +91,15 @@ commands.registerCommand(
     sender.sendMessage("Usage: /login <password>")
 }
 
-commands.unregisterCommand("login")
+commands.unregisterCommand(this, "login")
 commands.commands   // names registered by this module
 ```
 
-- Commands go into the server's `CommandMap` under the `simplecoreapi:` fallback prefix.
-- Registering a name that already exists replaces the previous command.
+- Commands go into the server's `CommandMap` under your plugin's name as fallback prefix
+  (`myplugin:login`).
+- Registering a name again from the same plugin replaces the command. A name another plugin holds
+  is not taken from it: yours stays reachable as `<plugin>:<name>`.
+- When a plugin is disabled, its commands are removed.
 - After each change, online players get their command list refreshed (`updateCommands()`).
 - On shutdown, the module unregisters every command it added.
 

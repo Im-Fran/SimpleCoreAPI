@@ -73,6 +73,7 @@ ModuleManager.loaded                               // loaded classes, in load or
 | Reentrant | A module can call `requireModule` from its constructor or `onEnable`. |
 | Cycle detection | `A -> B -> A` fails with an `IllegalStateException` that shows the whole chain. |
 | Clear errors | A missing no-arg constructor or a failing constructor throws the real cause, not a reflection wrapper. |
+| Ownership | `ModuleManager.releaseOwner(owner)` calls `onOwnerDisable` in reverse load order, so modules free what a disabled plugin registered. |
 | Ordered shutdown | `ModuleManager.disableAll()` calls `onDisable` in reverse load order and logs failures without stopping the rest. |
 
 A module is any class that implements `Module` and has a public no-argument constructor:
@@ -93,23 +94,34 @@ class EconomyModule : Module {
 
 ### `FilesModule`
 
-YAML and JSON files inside `SimpleCoreAPI.dataFolder`. Both go through `DataFile`, which reads and
-writes values with dot-separated paths.
+YAML and JSON files. Both go through `DataFile`, which reads and writes values with dot-separated
+paths.
 
 ```kotlin
 val files = requireModule<FilesModule>()
-val config = files.yaml("config.yml", defaults = mapOf("locale" to "en", "limits.players" to 20))
+val folder = File("data/my-app")
+val config = files.yaml(folder, "config.yml", defaults = mapOf("locale" to "en", "limits.players" to 20))
 
 config.getString("locale")          // "en"
 config.getInt("limits.players")     // 20
 config["limits.players"] = 50
 config.save()
 
-val data = files.json("data.json")
+val shared = files.json("data.json")   // inside SimpleCoreAPI.dataFolder
 ```
 
-- Files are **cached by path**, so plugins that open the same file share one instance.
-  `clearCache()` makes the next access read from disk again.
+- On a server, use the `yaml(plugin, path)` / `json(plugin, path)` extensions of your platform
+  artifact. The overloads without a folder work in `SimpleCoreAPI.dataFolder`, which **every plugin
+  shares**.
+- Paths that leave their folder (`../`) are rejected.
+- Files are **cached by canonical path**, so asking for the same file returns one instance.
+  `clearCache()` makes the next access read from disk again, and `forget(folder)` does it for one
+  folder.
+- On Paper and Spigot a plugin's folder is forgotten when it starts disabling, **before its
+  `onDisable`**: save there through the reference you got earlier, not by asking for the file again.
+- `save()` is atomic where the file system allows it, keeps the permissions of the file it replaces
+  and writes through symlinks. `DataFile` is safe to use from several threads.
+- Maps and lists are copied on the way in and out: to change one, `set` it again.
 - Defaults only **fill in missing keys** and never overwrite values the user has already set.
 - Changes stay in memory until you call `save()`, and `reload()` reads the file again.
 - Typed getters: `getString`, `getInt`, `getLong`, `getDouble`, `getBoolean`, `getList`,
@@ -164,8 +176,9 @@ The core is tested without a Minecraft server:
 ./gradlew :core:test
 ```
 
-The tests cover the registry (laziness, reentrancy, cycles, shutdown order), `DataFile`,
-compression and networking.
+The tests cover the registry (laziness, reentrancy, cycles, owner release, shutdown order),
+`DataFile`, `FilesModule` (folders, escaping paths, atomic saves, concurrency), compression and
+networking.
 
 ---
 

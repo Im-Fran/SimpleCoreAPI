@@ -22,6 +22,7 @@ It adds:
 
 - **`BungeeBootstrap`**: the BungeeCord `Plugin` that `bungee.yml` points to in the universal jar.
 - **`CommandModule`**: registers proxy commands at runtime.
+- **`FilesModule` extensions**: `yaml(plugin, ...)` and `json(plugin, ...)`.
 
 ---
 
@@ -54,6 +55,21 @@ It loads no modules: each one is created the first time a plugin requests it.
 
 ---
 
+## 📄 Plugin files
+
+```kotlin
+import cl.franciscosolis.simplecoreapi.bungee.modules.files.json
+import cl.franciscosolis.simplecoreapi.bungee.modules.files.yaml
+
+val files = requireModule<FilesModule>()
+val config = files.yaml(this, "config.yml", mapOf("locale" to "en"))   // in your data folder
+val data = files.json(this, "data.json")
+```
+
+See [`core`](../core) for everything `FilesModule` does.
+
+---
+
 ## ⌨️ `CommandModule`
 
 Registers proxy commands at any time. The call looks the same as on Paper and Spigot, except there
@@ -63,6 +79,7 @@ are no `description` or `usage` parameters, because BungeeCord commands don't ha
 val commands = requireModule<CommandModule>()
 
 commands.registerCommand(
+    plugin = this,
     name = "lobby",
     aliases = listOf("hub"),
     permission = "network.lobby",   // checked by BungeeCord before the executor runs
@@ -71,14 +88,18 @@ commands.registerCommand(
     sender.sendMessage(TextComponent("Sending you to the lobby..."))
 }
 
-commands.unregisterCommand("lobby")
+commands.unregisterCommand(this, "lobby")
 commands.commands   // names registered by this module
 ```
 
-- Commands are registered with BungeeCord's `PluginManager` under the SimpleCoreAPI plugin, not
-  under your own plugin.
+- Commands are registered with BungeeCord's `PluginManager` under your plugin, and are also
+  reachable as `<plugin>:<name>`.
+- BungeeCord has no plugin-disable event (plugins are only disabled on shutdown), so nothing is
+  released before then.
 - When a `tabCompleter` is passed, it's plugged in through BungeeCord's `TabExecutor`.
-- Registering a name that already exists replaces the previous command.
+- Registering a name again from the same plugin replaces the command. A name or alias held by
+  anything else, the proxy's own commands included, is left alone: yours keeps the rest and
+  `<plugin>:<name>`.
 - On shutdown, the module unregisters every command it added.
 
 ---
