@@ -3,6 +3,7 @@ package cl.franciscosolis.simplecoreapi.modules
 import cl.franciscosolis.simplecoreapi.modules.files.FilesModule
 import cl.franciscosolis.simplecoreapi.modules.files.JsonFile
 import cl.franciscosolis.simplecoreapi.modules.files.YamlFile
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -86,11 +87,47 @@ class FilesModuleTest {
     }
 
     @Test
-    fun `saving keeps the permissions and writes through symlinks`() {
-        if ("posix" !in folder.toPath().fileSystem.supportedFileAttributeViews()) return
+    fun `saving keeps the permissions of the replaced file`() {
+        assumeTrue("posix" in folder.toPath().fileSystem.supportedFileAttributeViews())
+        listOf("rw-------", "rw-r-----").forEach { mode ->
+            val file = File(folder, "$mode.yml").apply { writeText("a: 1\n") }
+            val permissions = PosixFilePermissions.fromString(mode)
+            Files.setPosixFilePermissions(file.toPath(), permissions)
+
+            YamlFile(file).apply { this["a"] = 2 }.save()
+
+            assertEquals(permissions, Files.getPosixFilePermissions(file.toPath()))
+        }
+    }
+
+    @Test
+    fun `a new file gets the same permissions as any other new file`() {
+        assumeTrue("posix" in folder.toPath().fileSystem.supportedFileAttributeViews())
+        val plain = File(folder, "plain.yml").apply { writeText("") }
+
+        val yaml = YamlFile(File(folder, "new.yml"))
+        yaml.save()
+
+        assertEquals(
+            Files.getPosixFilePermissions(plain.toPath()),
+            Files.getPosixFilePermissions(yaml.file.toPath()),
+        )
+    }
+
+    @Test
+    fun `a failed first save does not leave an empty file behind`() {
+        val json = JsonFile(File(folder, "new.json"))
+        json["a"] = Double.NaN
+
+        assertThrows<IllegalArgumentException> { json.save() }
+
+        assertTrue(folder.list()!!.isEmpty())
+    }
+
+    @Test
+    fun `saving writes through symlinks`() {
+        assumeTrue("posix" in folder.toPath().fileSystem.supportedFileAttributeViews())
         val real = File(folder, "real.yml").apply { writeText("a: 1\n") }
-        val permissions = PosixFilePermissions.fromString("rw-r-----")
-        Files.setPosixFilePermissions(real.toPath(), permissions)
         val link = File(folder, "link.yml")
         Files.createSymbolicLink(link.toPath(), real.toPath())
 
@@ -100,7 +137,6 @@ class FilesModuleTest {
 
         assertTrue(Files.isSymbolicLink(link.toPath()))
         assertEquals(2, YamlFile(real).getInt("a"))
-        assertEquals(permissions, Files.getPosixFilePermissions(real.toPath()))
     }
 
     @Test

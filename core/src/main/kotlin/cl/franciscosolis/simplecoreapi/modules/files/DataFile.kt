@@ -49,26 +49,37 @@ public abstract class DataFile(public val file: File) {
      *
      * The write is atomic where the file system allows it: the contents go to a temporary file
      * that then replaces the original, which is left untouched if anything fails.
+     *
+     * On POSIX systems the temporary file is only readable by its owner while it is written.
+     * A replaced file keeps its permissions (or stays owner-only if they cannot be copied) and
+     * a new one gets the ones the umask grants.
      */
     @Synchronized
     public fun save() {
         // Canonical, so a symlinked file is written through instead of being replaced.
         val target = file.canonicalFile
         target.parentFile.mkdirs()
-        val temp = File.createTempFile(".${target.name}.", ".tmp", target.parentFile)
+        // Born 0600 on POSIX, unlike File.createTempFile, which follows the umask.
+        val temp = Files.createTempFile(target.parentFile.toPath(), ".${target.name}.", ".tmp")
+        var createdEmpty = false
+        var saved = false
         try {
-            temp.writeText(serialize(data))
-            // Keeps the permissions of the file being replaced, where the system has them.
+            // A new file is created empty first: that is how it gets the permissions of the umask.
+            createdEmpty = target.createNewFile()
+            temp.toFile().writeText(serialize(data))
+            // Fails without harm, leaving 0600, on systems without POSIX permissions.
             runCatching {
-                Files.setPosixFilePermissions(temp.toPath(), Files.getPosixFilePermissions(target.toPath()))
+                Files.setPosixFilePermissions(temp, Files.getPosixFilePermissions(target.toPath()))
             }
             try {
-                Files.move(temp.toPath(), target.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+                Files.move(temp, target.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
             } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(temp.toPath(), target.toPath(), REPLACE_EXISTING)
+                Files.move(temp, target.toPath(), REPLACE_EXISTING)
             }
+            saved = true
         } finally {
-            temp.delete() // Already gone when the move succeeded.
+            Files.deleteIfExists(temp) // Already gone when the move succeeded.
+            if (createdEmpty && !saved) target.delete()
         }
     }
 
