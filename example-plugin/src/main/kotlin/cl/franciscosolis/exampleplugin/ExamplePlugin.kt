@@ -5,10 +5,12 @@ import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.modules.files.FilesModule
 import cl.franciscosolis.simplecoreapi.paper.modules.command.CommandModule
 import cl.franciscosolis.simplecoreapi.paper.modules.files.yaml
+import cl.franciscosolis.simplecoreapi.paper.modules.tasks.TasksModule
 import com.mojang.brigadier.Command
 import com.mojang.brigadier.arguments.StringArgumentType
 import io.papermc.paper.command.brigadier.Commands
 import org.bukkit.plugin.java.JavaPlugin
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Example plugin: verifies end to end that SimpleCoreAPI works as a dependency.
@@ -64,6 +66,8 @@ class ExamplePlugin : JavaPlugin() {
                 "Greets someone",
             )
         }
+
+        requireModule<TasksModule>().runLater(this, 5.seconds) { logger.info("Five seconds since the plugin was enabled") }
 
         logger.info("Modules loaded after registering commands: ${ModuleManager.loaded.map { it.simpleName }}")
     }
