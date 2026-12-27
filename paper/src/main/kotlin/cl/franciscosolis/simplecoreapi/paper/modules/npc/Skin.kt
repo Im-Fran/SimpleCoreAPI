@@ -7,6 +7,12 @@ import java.util.concurrent.CompletableFuture
 /** The signed `textures` property of a Minecraft profile. */
 public data class Skin(public val value: String, public val signature: String) {
 
+    init {
+        // The limits of the protocol: a longer one cannot be sent and disconnects the player.
+        require(value.length <= 32767) { "A skin value has at most 32767 characters, not ${value.length}" }
+        require(signature.length <= 1024) { "A skin signature has at most 1024 characters, not ${signature.length}" }
+    }
+
     public companion object {
 
         /**

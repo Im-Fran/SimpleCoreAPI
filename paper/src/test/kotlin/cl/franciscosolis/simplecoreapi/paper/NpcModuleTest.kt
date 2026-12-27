@@ -436,4 +436,19 @@ class NpcModuleTest {
 
         assertEquals(0, moduleTasks())
     }
+
+    // Names are hidden per name, not per NPC: two can share one.
+    @Test
+    fun `a hidden name stays hidden while another NPC with it is seen`() {
+        platform.send(player, here())
+        val first = module.create(plugin, here(), "npc", nameVisible = false)
+        val second = module.create(plugin, here(), "npc", nameVisible = false)
+        platform.take()
+
+        first.remove()
+        assertEquals(listOf("despawn:$name:npc"), platform.take())
+        second.remove()
+
+        assertEquals(listOf("despawn:$name:npc", "showName:$name:npc"), platform.take())
+    }
 }

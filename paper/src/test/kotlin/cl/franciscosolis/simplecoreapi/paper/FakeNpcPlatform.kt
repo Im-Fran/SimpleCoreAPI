@@ -42,6 +42,7 @@ internal class FakeNpcPlatform : NpcPlatform {
 
     override fun spawn(player: Player, npc: NpcState) = record("spawn", player, npc)
     override fun despawn(player: Player, npc: NpcState) = record("despawn", player, npc)
+    override fun showName(player: Player, npc: NpcState) = record("showName", player, npc)
     override fun move(player: Player, npc: NpcState) = record("move", player, npc)
     override fun look(player: Player, npc: NpcState, yaw: Float, pitch: Float) = record("look", player, npc)
     override fun metadata(player: Player, npc: NpcState) = record("metadata", player, npc)

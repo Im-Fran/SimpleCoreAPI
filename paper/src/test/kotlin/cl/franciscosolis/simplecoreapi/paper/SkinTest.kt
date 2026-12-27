@@ -5,6 +5,7 @@ import cl.franciscosolis.simplecoreapi.paper.modules.npc.skinFrom
 import com.destroystokyo.paper.profile.ProfileProperty
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class SkinTest {
@@ -20,5 +21,14 @@ class SkinTest {
     fun `a profile without signed textures has no skin`() {
         assertNull(skinFrom(emptyList()))
         assertNull(skinFrom(listOf(ProfileProperty("textures", "value"))))
+    }
+
+    // Longer ones cannot be encoded, which disconnects whoever is sent the NPC.
+    @Test
+    fun `a skin too long for the protocol is rejected`() {
+        Skin("v".repeat(32767), "s".repeat(1024))
+
+        assertFailsWith<IllegalArgumentException> { Skin("v".repeat(32768), "s") }
+        assertFailsWith<IllegalArgumentException> { Skin("v", "s".repeat(1025)) }
     }
 }

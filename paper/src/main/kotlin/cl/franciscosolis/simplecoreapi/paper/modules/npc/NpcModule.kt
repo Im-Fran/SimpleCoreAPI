@@ -211,8 +211,14 @@ public class NpcModule internal constructor(private val factory: () -> NpcPlatfo
     }
 
     private fun hide(npc: Npc, player: Player) {
-        if (npc.viewers.remove(player)) platform.despawn(player, npc.state)
+        if (!npc.viewers.remove(player)) return
+        platform.despawn(player, npc.state)
+        if (!npc.state.nameVisible && npcs.values.none { it.hides(npc.name) && player in it.viewers }) {
+            platform.showName(player, npc.state)
+        }
     }
+
+    private fun Npc.hides(name: String): Boolean = !state.nameVisible && this.name == name
 
     private fun npcsIn(chunk: Chunk): List<Npc> = npcs.values.filter {
         val at = it.state.location

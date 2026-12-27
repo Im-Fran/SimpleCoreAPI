@@ -23,6 +23,9 @@ internal interface NpcPlatform {
     fun spawn(player: Player, npc: NpcState)
     fun despawn(player: Player, npc: NpcState)
 
+    /** Lets the name of an NPC that hid it be shown again. */
+    fun showName(player: Player, npc: NpcState)
+
     /** Sends the position and rotation of [NpcState.location]. */
     fun move(player: Player, npc: NpcState)
     fun look(player: Player, npc: NpcState, yaw: Float, pitch: Float)

@@ -107,7 +107,10 @@ internal class NmsNpcPlatform : NpcPlatform {
     override fun despawn(player: Player, npc: NpcState) {
         player.send(ClientboundRemoveEntitiesPacket(npc.entityId))
         player.send(ClientboundPlayerInfoRemovePacket(listOf(npc.uuid)))
-        if (!npc.nameVisible) player.send(ClientboundSetPlayerTeamPacket.createRemovePacket(hiddenNameTeam(npc)))
+    }
+
+    override fun showName(player: Player, npc: NpcState) {
+        player.send(ClientboundSetPlayerTeamPacket.createRemovePacket(hiddenNameTeam(npc)))
     }
 
     override fun move(player: Player, npc: NpcState) {
@@ -148,9 +151,12 @@ internal class NmsNpcPlatform : NpcPlatform {
         return ClientboundRotateHeadPacket.STREAM_CODEC.decode(buffer)
     }
 
-    /** A team that only exists on the client, to hide the name above the head. */
+    /**
+     * A team that only exists on the client, to hide the name above the head. Teams list names, and a
+     * name is in one of them, so there is one per name.
+     */
     private fun hiddenNameTeam(npc: NpcState): PlayerTeam {
-        val team = PlayerTeam(Scoreboard(), "sc_npc_${npc.entityId}")
+        val team = PlayerTeam(Scoreboard(), "sc_npc_${npc.name}")
         team.nameTagVisibility = Team.Visibility.NEVER
         team.players.add(npc.name)
         return team
