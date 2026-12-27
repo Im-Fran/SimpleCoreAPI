@@ -17,5 +17,5 @@ public fun FilesModule.json(plugin: Any, path: String, defaults: Map<String, Any
 
 // The API only injects a plugin's own @DataDirectory, which the proxy builds as
 // `<plugins folder>/<id>`: the same folder that holds SimpleCoreAPI's.
-private fun FilesModule.folderOf(plugin: Any): File =
+internal fun FilesModule.folderOf(plugin: Any): File =
     dataFolder.resolveSibling(VelocityBootstrap.instance.server.idOf(plugin))
