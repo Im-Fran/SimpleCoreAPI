@@ -8,7 +8,7 @@ private val GRADIENT = Regex(
     "<gradient:(#[0-9a-fA-F]{6}(?::#[0-9a-fA-F]{6})+)>(.*?)</gradient>",
     RegexOption.DOT_MATCHES_ALL,
 )
-private val INNER = Regex("[&§]([0-9a-fk-orA-FK-OR])|\\{([^{}]+)}")
+private val INNER = Regex("&#[0-9a-fA-F]{6}|[&§]([0-9a-fk-orA-FK-OR])|\\{([^{}]+)}")
 
 /** The `§x` code of the color [rgb]. */
 public fun hexCode(rgb: Int): String =
@@ -66,6 +66,8 @@ private fun paint(inner: String, colors: List<Int>, placeholders: Map<String, St
         val (code, name) = match.destructured
         if (name.isNotEmpty()) {
             add(placeholders[name]?.replace("§", "") ?: match.value)
+        } else if (code.isEmpty()) {
+            // A hex color: the gradient is in charge.
         } else if (code.lowercase() == "r") {
             format = ""
         } else if (code.lowercase()[0] in 'k'..'o') {

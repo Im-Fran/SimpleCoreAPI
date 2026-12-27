@@ -58,7 +58,7 @@ public enum class MenuLayout {
     /** A crafting table: slot 0 is the result, 1 to 9 the grid. */
     WORKBENCH,
 
-    /** A furnace: slot 0 is the input, 1 the fuel, 2 the output. */
+    /** A furnace: slot 0 is the input, 1 the fuel, 2 the output. Not available on Spigot. */
     FURNACE,
 }
 
@@ -100,6 +100,11 @@ public class Menu internal constructor(
 
     private val inventory: Inventory =
         if (type == null) Bukkit.createInventory(this, rows * 9, title) else Bukkit.createInventory(this, type, title)
+
+    init {
+        // Clicks are blocked by recognising the holder: without it the items could be taken.
+        check(inventory.holder === this) { "This server does not keep the menu of this inventory" }
+    }
 
     /** Number of slots. */
     public val size: Int = inventory.size
@@ -277,7 +282,7 @@ public class Menu internal constructor(
         }
     }
 
-    private fun matching(): List<MenuButton> = paged.filter { button ->
+    private fun matching(): List<MenuButton> = if (query.isBlank()) paged else paged.filter { button ->
         val meta = button.item.itemMeta
         val texts = listOfNotNull(meta?.displayName) + meta?.lore.orEmpty()
         matchesSearch(query, texts.mapNotNull(ChatColor::stripColor) + button.item.type.key.key.let { listOf(it, it.replace('_', ' ')) })

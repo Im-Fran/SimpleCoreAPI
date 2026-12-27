@@ -279,7 +279,7 @@ public class Menu internal constructor(
         }
     }
 
-    private fun matching(): List<MenuButton> = paged.filter { button ->
+    private fun matching(): List<MenuButton> = if (query.isBlank()) paged else paged.filter { button ->
         val meta = button.item.itemMeta
         val plain = PlainTextComponentSerializer.plainText()
         val texts = listOfNotNull(meta?.displayName()) + meta?.lore().orEmpty()

@@ -72,8 +72,20 @@ class ViewsModuleTest {
         menu.click(11)
         menu.click(11)
         menu.click(15)
+        tick()
 
         assertEquals(listOf(true), answers)
+    }
+
+    @Test
+    fun `the view is already closed when the callback runs, so it can open something else`() {
+        var open: Any? = "not called"
+        val menu = views.confirm(plugin, player, title) { open = player.openInventory.topInventory?.holder }
+
+        menu.click(11)
+        tick()
+
+        assertEquals(false, open === menu || open == "not called")
     }
 
     @Test
@@ -97,6 +109,7 @@ class ViewsModuleTest {
         assertEquals((1..16).count(), (0 until 45).count { menu.inventory.getItem(it) != null })
         val first = menu.inventory.getItem(0)!!.type
         menu.click(0)
+        tick()
         assertEquals(first, picked)
     }
 
@@ -107,6 +120,7 @@ class ViewsModuleTest {
 
         assertEquals(Material.ZOMBIE_SPAWN_EGG, menu.inventory.getItem(0)?.type)
         menu.click(0)
+        tick()
 
         assertEquals(EntityType.ZOMBIE, picked)
     }
@@ -121,6 +135,7 @@ class ViewsModuleTest {
         menu.click(5, ClickType.SHIFT_LEFT)
         menu.click(7) // one more second
         menu.click(31)
+        tick()
 
         assertEquals(11.minutes + 1.seconds, picked)
     }
@@ -134,6 +149,7 @@ class ViewsModuleTest {
         assertEquals(null, picked)
         menu.click(4, ClickType.SHIFT_LEFT)
         menu.click(31)
+        tick()
 
         assertEquals(10, picked)
     }
@@ -146,6 +162,7 @@ class ViewsModuleTest {
 
         menu.click(3) // one more month
         menu.click(31)
+        tick()
 
         assertEquals(ZonedDateTime.of(2027, 2, 28, 10, 30, 0, 0, ZoneOffset.UTC).toInstant(), picked)
     }

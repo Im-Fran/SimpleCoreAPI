@@ -96,6 +96,7 @@ Los títulos y etiquetas tienen un texto en inglés por defecto y se pueden reem
 - **Mesa de crafteo y horno:** `MenuModule.create(plugin, title, MenuType)` con `CHEST`, `WORKBENCH`
   (slot 0 resultado, 1 a 9 rejilla) y `FURNACE` (0 entrada, 1 combustible, 2 salida). Mismas
   garantías: no se puede meter ni sacar nada. `paginate`, `search` y `tabs` solo en cofres.
+  `FURNACE` solo en Paper: Spigot no conserva el dueño de ese inventario y se podrían sacar los ítems.
 
 ## Pruebas
 

@@ -43,11 +43,16 @@ public class MenuModule : Module {
         return Menu(plugin, title, rows)
     }
 
-    /** A new menu shaped as [layout], owned by [plugin]. */
+    /**
+     * A new menu shaped as [layout], owned by [plugin].
+     *
+     * @throws UnsupportedOperationException for [MenuLayout.FURNACE], which only Paper can lock.
+     */
     public fun create(plugin: Plugin, title: String, layout: MenuLayout): Menu = when (layout) {
         MenuLayout.CHEST -> create(plugin, title, 3)
         MenuLayout.WORKBENCH -> Menu(plugin, title, 0, InventoryType.WORKBENCH)
-        MenuLayout.FURNACE -> Menu(plugin, title, 0, InventoryType.FURNACE)
+        // Spigot backs it with a real furnace that forgets its menu: items could be taken out.
+        MenuLayout.FURNACE -> throw UnsupportedOperationException("Furnace menus are only available on Paper")
     }
 
     override fun onOwnerDisable(owner: Any) {

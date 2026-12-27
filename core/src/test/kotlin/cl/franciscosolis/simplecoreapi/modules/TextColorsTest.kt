@@ -50,6 +50,13 @@ class TextColorsTest {
     }
 
     @Test
+    fun `color codes inside a gradient are dropped, hex ones too`() {
+        val painted = colored("<gradient:#ff0000:#0000ff>&#00ff00H&ci</gradient>")
+
+        assertEquals("Hi", painted.replace(Regex("§."), ""))
+    }
+
+    @Test
     fun `values are never interpreted, inside a gradient or out of it`() {
         val value = "&c<gradient:#000000:#ffffff>x</gradient>§a"
         val plain = value.replace("§", "")

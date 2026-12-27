@@ -1,6 +1,8 @@
 package cl.franciscosolis.simplecoreapi.spigot.modules.views
 
 import cl.franciscosolis.simplecoreapi.module.Module
+import cl.franciscosolis.simplecoreapi.spigot.SpigotBootstrap
+import org.bukkit.Bukkit
 import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.modules.menu.ViewLabels
 import cl.franciscosolis.simplecoreapi.modules.menu.stepped
@@ -14,6 +16,7 @@ import org.bukkit.entity.EntityType
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 import org.bukkit.plugin.Plugin
+import java.util.logging.Level
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -213,15 +216,25 @@ public class ViewsModule : Module {
     private fun menu(plugin: Plugin, title: String, rows: Int) =
         requireModule<MenuModule>().create(plugin, title, rows)
 
-    /** Closes the view and hands over the first answer: later clicks may still arrive. */
+    /**
+     * Hands over the first answer, as later clicks may still arrive. The view is closed first, so
+     * that whatever [callback] opens, a dialog included, stays open.
+     */
     private fun <T> once(player: Player, callback: (T) -> Unit): (MenuClick, T) -> Unit {
         var answered = false
-        return { click, value ->
-            if (!answered) {
-                answered = true
-                click.menu.close(player)
-                callback(value)
+        return answer@{ click, value ->
+            if (answered) return@answer
+            answered = true
+            val plugin = click.menu.plugin
+            val run = run@{
+                if (!plugin.isEnabled) return@run
+                if (player.openInventory.topInventory.holder === click.menu) player.closeInventory()
+                runCatching { callback(value) }.onFailure {
+                    plugin.logger.log(Level.SEVERE, "View callback failed", it)
+                }
+                Unit
             }
+            Bukkit.getScheduler().runTask(SpigotBootstrap.instance, Runnable(run))
         }
     }
 

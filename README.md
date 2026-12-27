@@ -414,7 +414,7 @@ menu.animateTitle(100.milliseconds) { step -> TextEffects.fade("Sale", step, Nam
 ```
 
 Animations run only while someone looks at the menu. `menu.tabs(...)` adds categories, and
-`create(plugin, title, MenuLayout.WORKBENCH)` or `FURNACE` shape it differently. `ViewsModule` has
+`create(plugin, title, MenuLayout.WORKBENCH)` shapes it differently, and `FURNACE` too on Paper. `ViewsModule` has
 `confirm`, `pickMaterial`, `pickEntity`, `pickTime`, `pickTicks` and `pickDateTime`.
 
 ### `PlaceholderModule` — Paper and Spigot

@@ -37,6 +37,12 @@ class TextEffectsTest {
     }
 
     @Test
+    fun `effects drop color codes, which a title would read back`() {
+        assertEquals("kName", TextEffects.fade("§kName", 0, NamedTextColor.RED).plain())
+        assertEquals("kName", TextEffects.wave("§kName", 0, NamedTextColor.RED).plain())
+    }
+
+    @Test
     fun `names and lore take MiniMessage`() {
         val meta = item(Material.STONE) {
             name("<gradient:#ff0000:#0000ff>Shop</gradient>")
