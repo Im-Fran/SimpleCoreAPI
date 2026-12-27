@@ -53,7 +53,7 @@ public class CommandModule : Module {
      *
      * @param plugin the plugin that owns the command.
      * @param permission permission required to run it, or `null` to allow anyone.
-     *   Bukkit checks it before calling [executor].
+     *   Checked before calling [executor] or [tabCompleter].
      * @param tabCompleter completion suggestions, or `null` to offer none.
      * @return the registered command, usable with [unregisterCommand].
      */
@@ -72,7 +72,8 @@ public class CommandModule : Module {
 
         val command = object : Command(name, description, usage, aliases) {
             override fun execute(sender: CommandSender, label: String, args: Array<String>): Boolean {
-                executor(sender, args)
+                // Bukkit's command map does not check it: a Command has to, or anyone could run it.
+                if (testPermission(sender)) executor(sender, args)
                 return true
             }
 
@@ -80,7 +81,8 @@ public class CommandModule : Module {
                 sender: CommandSender,
                 alias: String,
                 args: Array<String>,
-            ): List<String> = tabCompleter?.invoke(sender, args) ?: emptyList()
+            ): List<String> =
+                if (testPermissionSilent(sender)) tabCompleter?.invoke(sender, args) ?: emptyList() else emptyList()
         }
         command.permission = permission
 
