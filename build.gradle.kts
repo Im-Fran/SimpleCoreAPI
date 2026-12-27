@@ -50,6 +50,8 @@ subprojects {
     }
 
     // detektMain and detektTest resolve types; the plain `detekt` task does not.
+    // `check` runs the plain one, which would only repeat work: analysis goes through `detektReport`.
+    tasks.named("detekt") { enabled = false }
     val typedDetekt = tasks.withType<dev.detekt.gradle.Detekt>().matching { it.name == "detektMain" || it.name == "detektTest" }
     rootProject.tasks.named<dev.detekt.gradle.report.ReportMergeTask>("detektReport") {
         dependsOn(typedDetekt)
