@@ -15,6 +15,7 @@ public class SpigotBootstrap : JavaPlugin() {
     override fun onEnable() {
         instance = this
         SimpleCoreAPI.init(Platform.SPIGOT, logger, dataFolder)
+        server.pluginManager.registerEvents(OwnerReleaseListener(this), this)
     }
 
     override fun onDisable() {

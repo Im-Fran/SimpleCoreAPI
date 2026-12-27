@@ -16,6 +16,7 @@ public class PaperBootstrap : JavaPlugin() {
     override fun onEnable() {
         instance = this
         SimpleCoreAPI.init(Platform.PAPER, logger, dataFolder)
+        server.pluginManager.registerEvents(OwnerReleaseListener(this), this)
         // Paper requires lifecycle handlers to be registered right now; doing it later fails.
         // This instantiates no module, it only leaves the hook in place.
         BrigadierCommands.install(this)

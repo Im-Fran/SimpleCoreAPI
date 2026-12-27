@@ -7,6 +7,7 @@ import org.bukkit.command.Command
 import org.bukkit.command.CommandMap
 import org.bukkit.command.CommandSender
 import org.bukkit.command.SimpleCommandMap
+import org.bukkit.plugin.Plugin
 
 /**
  * Command registration on Paper, without touching the `paper-plugin.yml` of the plugin that
@@ -22,11 +23,11 @@ import org.bukkit.command.SimpleCommandMap
  * ```kotlin
  * val commands = requireModule<CommandModule>()
  *
- * commands.registerCommand("login", aliases = listOf("l"), permission = "simpleauth.login") { sender, args ->
+ * commands.registerCommand(plugin, "login", aliases = listOf("l"), permission = "simpleauth.login") { sender, args ->
  *     sender.sendPlainMessage("Usage: /login <password>")
  * }
  *
- * commands.registerBrigadier { registrar ->
+ * commands.registerBrigadier(plugin) { registrar ->
  *     registrar.register(
  *         Commands.literal("kit")
  *             .then(Commands.argument("name", StringArgumentType.word())
@@ -38,17 +39,23 @@ import org.bukkit.command.SimpleCommandMap
  */
 public class CommandModule : Module {
 
-    private val registered = LinkedHashMap<String, Command>()
+    private val registered = LinkedHashMap<Pair<Plugin, String>, Command>()
 
     /**
      * Registers a simple command. Same signature as on Spigot and BungeeCord.
      *
+     * Registering a name again with the same [plugin] replaces the command. A name that belongs to
+     * another plugin is not taken from it: the new command is then only reachable as
+     * `<plugin>:<name>`. It is removed when [plugin] is disabled.
+     *
+     * @param plugin the plugin that owns the command.
      * @param permission permission required to run it, or `null` to allow anyone.
      *   Bukkit checks it before calling [executor].
      * @param tabCompleter completion suggestions, or `null` to offer none.
      * @return the registered command, usable with [unregisterCommand].
      */
     public fun registerCommand(
+        plugin: Plugin,
         name: String,
         aliases: List<String> = emptyList(),
         permission: String? = null,
@@ -57,7 +64,7 @@ public class CommandModule : Module {
         tabCompleter: ((sender: CommandSender, args: Array<String>) -> List<String>)? = null,
         executor: (sender: CommandSender, args: Array<String>) -> Unit,
     ): Command {
-        unregisterCommand(name)
+        unregisterCommand(plugin, name)
 
         val command = object : Command(name, description, usage, aliases) {
             override fun execute(sender: CommandSender, label: String, args: Array<String>): Boolean {
@@ -73,14 +80,24 @@ public class CommandModule : Module {
         }
         command.permission = permission
 
-        commandMap.register(FALLBACK_PREFIX, command)
-        registered[name.lowercase()] = command
+        val label = name.lowercase()
+        val previous = knownCommands?.get(label)
+        commandMap.register(plugin.name.lowercase(), command)
+        // Bukkit lets a command name take over another command's alias: give it back,
+        // unless the alias is this same plugin's.
+        if (previous != null && previous.label != label && knownCommands?.get(label) === command &&
+            registered.none { (key, value) -> key.first == plugin && value === previous }
+        ) {
+            knownCommands?.set(label, previous)
+        }
+        registered[plugin to label] = command
         refreshClients()
         return command
     }
 
     /**
-     * Registers commands through Paper's Brigadier API.
+     * Registers commands through Paper's Brigadier API, owned by [plugin]: they get its
+     * `<plugin>:` namespace and are removed when it is disabled.
      *
      * [builder] is invoked with Paper's registrar on every `COMMANDS` event, so the commands
      * survive a datapack reload.
@@ -89,20 +106,28 @@ public class CommandModule : Module {
      * If you call it later, the commands will not show up until the next datapack reload;
      * use [registerCommand] for those cases.
      */
-    public fun registerBrigadier(builder: (registrar: Commands) -> Unit) {
-        BrigadierCommands.add(builder)
+    public fun registerBrigadier(plugin: Plugin, builder: (registrar: Commands) -> Unit) {
+        BrigadierCommands.add(plugin, builder)
     }
 
-    /** Removes a command registered with [registerCommand]. @return `true` if it existed. */
-    public fun unregisterCommand(name: String): Boolean {
-        val command = registered.remove(name.lowercase()) ?: return false
+    /** Removes a command that [plugin] registered with [registerCommand]. @return `true` if it existed. */
+    public fun unregisterCommand(plugin: Plugin, name: String): Boolean {
+        val command = registered.remove(plugin to name.lowercase()) ?: return false
         remove(command)
         refreshClients()
         return true
     }
 
-    /** Names of the commands registered with [registerCommand]. */
-    public val commands: Set<String> get() = registered.keys.toSet()
+    /** Names of the commands registered with [registerCommand], from every plugin. */
+    public val commands: Set<String> get() = registered.keys.map { it.second }.toSet()
+
+    override fun onOwnerDisable(owner: Any) {
+        val keys = registered.keys.filter { it.first == owner }
+        keys.forEach { key -> registered.remove(key)?.let(::remove) }
+        val labels = BrigadierCommands.remove(owner)
+        labels.forEach { knownCommands?.remove(it) }
+        if (keys.isNotEmpty() || labels.isNotEmpty()) refreshClients()
+    }
 
     override fun onDisable() {
         registered.values.forEach { remove(it) }
@@ -135,10 +160,5 @@ public class CommandModule : Module {
                 .apply { isAccessible = true }
                 .get(commandMap) as MutableMap<String, Command>
         }.getOrNull()
-    }
-
-    private companion object {
-        /** Prefix Bukkit uses for the `simplecoreapi:<command>` aliases. */
-        private const val FALLBACK_PREFIX = "simplecoreapi"
     }
 }

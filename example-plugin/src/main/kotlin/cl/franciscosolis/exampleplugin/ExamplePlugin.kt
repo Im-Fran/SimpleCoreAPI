@@ -4,6 +4,7 @@ import cl.franciscosolis.simplecoreapi.module.ModuleManager
 import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.modules.files.FilesModule
 import cl.franciscosolis.simplecoreapi.paper.modules.command.CommandModule
+import cl.franciscosolis.simplecoreapi.paper.modules.files.yaml
 import com.mojang.brigadier.Command
 import com.mojang.brigadier.arguments.StringArgumentType
 import io.papermc.paper.command.brigadier.Commands
@@ -24,7 +25,8 @@ class ExamplePlugin : JavaPlugin() {
 
         val files = requireModule<FilesModule>()
         val config = files.yaml(
-            "example/config.yml",
+            this, // Lives in plugins/ExamplePlugin, not in the folder shared by every plugin.
+            "config.yml",
             defaults = mapOf(
                 "message" to "Logged in!",
                 "usage" to "Usage: /login <password>",
@@ -33,6 +35,7 @@ class ExamplePlugin : JavaPlugin() {
 
         val commands = requireModule<CommandModule>()
         commands.registerCommand(
+            plugin = this,
             name = "login",
             aliases = listOf("l"),
             permission = "example.login",
@@ -46,7 +49,7 @@ class ExamplePlugin : JavaPlugin() {
         }
 
         // Paper-only: typed argument tree with native client-side suggestions.
-        commands.registerBrigadier { registrar ->
+        commands.registerBrigadier(this) { registrar ->
             registrar.register(
                 Commands.literal("greet")
                     .then(
