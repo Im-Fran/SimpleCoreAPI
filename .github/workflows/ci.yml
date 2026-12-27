@@ -5,6 +5,9 @@ on:
     branches: [ dev ]
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -37,3 +40,27 @@ jobs:
         with:
           name: test-reports
           path: '**/build/reports/tests/**'
+
+  detekt:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Analizar con detekt
+        run: ./gradlew detektReport
+
+      - name: Subir los resultados a code scanning
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: build/reports/detekt/merged.sarif
+          category: detekt

@@ -3,9 +3,15 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
+    alias(libs.plugins.detekt) apply false
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.shadow) apply false
     alias(libs.plugins.maven.publish) apply false
+}
+
+// One SARIF for code scanning, which only takes one run per category.
+tasks.register<dev.detekt.gradle.report.ReportMergeTask>("detektReport") {
+    output = layout.buildDirectory.file("reports/detekt/merged.sarif")
 }
 
 /** Subprojects published to Maven Central. `dist` and `example-plugin` are not. */
@@ -16,6 +22,7 @@ val isSnapshot = version.toString().endsWith("-SNAPSHOT")
 subprojects {
     apply(plugin = "org.jetbrains.kotlin.jvm")
     apply(plugin = "java-library")
+    apply(plugin = "dev.detekt")
 
     // Production and development live under different Maven Central namespaces.
     group = if (isSnapshot) "cl.franciscosolis.dev" else "cl.franciscosolis"
@@ -32,6 +39,21 @@ subprojects {
         "testImplementation"(kotlin("test"))
         "testImplementation"(rootProject.libs.junit.jupiter)
         "testRuntimeOnly"(rootProject.libs.junit.platform.launcher)
+    }
+
+    extensions.configure<dev.detekt.gradle.extensions.DetektExtension> {
+        buildUponDefaultConfig = true
+        // Findings are reported to code scanning, they do not fail the build.
+        ignoreFailures = true
+        // Repo-relative paths, as code scanning needs them.
+        basePath.set(rootProject.layout.projectDirectory)
+    }
+
+    // detektMain and detektTest resolve types; the plain `detekt` task does not.
+    val typedDetekt = tasks.withType<dev.detekt.gradle.Detekt>().matching { it.name == "detektMain" || it.name == "detektTest" }
+    rootProject.tasks.named<dev.detekt.gradle.report.ReportMergeTask>("detektReport") {
+        dependsOn(typedDetekt)
+        input.from(provider { typedDetekt.map { it.reports.sarif.outputLocation } })
     }
 
     tasks.withType<Test>().configureEach {

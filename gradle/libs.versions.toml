@@ -13,6 +13,7 @@ mariadb = "4.0.0"
 sqlite = "3.55.0.0"
 # The oldest one among the platforms (BungeeCord), so nothing newer gets used by accident.
 brigadier = "1.2.9"
+detekt = "2.0.0-alpha.8"
 junit = "6.1.3"
 mockbukkit = "4.134.1"
 
@@ -33,5 +34,6 @@ mockbukkit = { module = "org.mockbukkit.mockbukkit:mockbukkit-v26.3", version.re
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+detekt = { id = "dev.detekt", version.ref = "detekt" }
 shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
 maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "mavenPublish" }

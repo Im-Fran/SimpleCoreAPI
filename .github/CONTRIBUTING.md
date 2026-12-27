@@ -25,6 +25,7 @@ cd SimpleCoreAPI
 | --- | --- |
 | `./gradlew build` | Compile every subproject and run the tests |
 | `./gradlew :core:test` | Core tests only |
+| `./gradlew detektReport` | Static analysis, merged into `build/reports/detekt/merged.sarif` |
 | `./gradlew :dist:shadowJar` | Universal jar in `dist/build/libs/` |
 | `./gradlew publishToMavenLocal` | Try the artifacts from another project |
 
