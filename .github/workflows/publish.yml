@@ -9,6 +9,9 @@ on:
 
 jobs:
   publish:
+    # From a branch the "version" would be its name and could land in the production group.
+    # workflow_dispatch is kept to re-run a release, launched on the tag itself.
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
