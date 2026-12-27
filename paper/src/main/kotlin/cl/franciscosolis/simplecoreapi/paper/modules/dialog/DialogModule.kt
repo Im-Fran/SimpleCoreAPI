@@ -45,7 +45,8 @@ import kotlin.time.toJavaDuration
  * What the client sends back is not trusted: it only counts if it comes from the player the dialog
  * was shown to, once, before `timeout`, and with every value valid. Anything else is dropped.
  * Callbacks run on the thread of the player, and never after the player leaves or the plugin is
- * disabled. A player who closes the dialog with Escape triggers no callback.
+ * disabled. Closing a form with Escape triggers no callback; in a confirmation the client may count
+ * it as the no button.
  *
  * Every function can be called from any thread.
  */

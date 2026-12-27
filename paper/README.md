@@ -292,8 +292,32 @@ dialogs.form(this, player, Component.text("New home"), fields) { values ->
 - Answers are bound to the player the dialog was shown to, count once and expire (`timeout`, five
   minutes by default). Missing, mistyped, too long or out of range values drop the whole answer.
 - Callbacks run on the player's thread. They are dropped when the player leaves or the plugin is
-  disabled. Closing with Escape triggers no callback.
+  disabled. Closing with Escape triggers no callback in a form; in a
+  confirmation the client may count it as the no button.
 - Only the latest dialog shown to a player can be answered.
+
+---
+
+## 📡 `MessagingModule`
+
+Messages between this server and its proxy, which also needs SimpleCoreAPI.
+
+```kotlin
+val messaging = requireModule<MessagingModule>()
+
+messaging.listen(this, "sync") { player, data -> }
+messaging.send(this, player, "sync", "hello".toByteArray())   // false if no proxy is listening
+messaging.unlisten(this, "sync")
+```
+
+- Everything travels on `simplecoreapi:main` inside an envelope naming the logical channel
+  `<plugin>:<name>`. Pass a full `plugin:name` when the other side is called differently.
+- **A connected player has to carry the message.** Right after a join `send` may still return
+  `false`: wait for `PlayerRegisterChannelEvent` if you need to send immediately.
+- Up to about 1 MiB towards the proxy. Call it from the player's region on Folia.
+- **Trust:** the server cannot tell the proxy from a modified client. Incoming data is only
+  trustworthy behind a proxy running SimpleCoreAPI, with the server unreachable from elsewhere.
+- Request the module in `onEnable`: earlier messages are lost.
 
 ---
 

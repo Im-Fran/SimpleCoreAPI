@@ -25,9 +25,9 @@ not a single instance in memory: the first call to `requireModule<T>()` creates 
 every plugin shares the same one. A server that only touches files never instantiates the networking
 module.
 
-The core (`simplecoreapi-core`) has no Minecraft dependencies and works in any JVM project: its 40
-tests run without starting a server. Another 15 cover the Paper module (MockBukkit) and 6 the Velocity
-ones (hand-written fakes).
+The core (`simplecoreapi-core`) has no Minecraft dependencies and works in any JVM project: its 70
+tests run without starting a server. Another 32 cover the Paper modules (MockBukkit), 9 the Velocity
+ones (hand-written fakes) and 1 the Spigot ones.
 
 ```kotlin
 val commands = requireModule<CommandModule>()
@@ -59,10 +59,17 @@ commands.registerCommand(this, "login", aliases = listOf("l"), permission = "sim
   shape on all four platforms, plus Brigadier access on Paper and Velocity.
 - **`TasksModule`** — Delayed, repeating and asynchronous tasks with `kotlin.time.Duration`, on
   Paper's region-aware schedulers and on the proxies.
+- **`TranslationsModule` and `TextModule`** — One file per language and texts in each player's own,
+  plus messages, titles, action bars and boss bars that never interpret what a player typed.
+- **`MenuModule` and `DialogModule`** — Inventory menus safe against item duplication and native
+  client dialogs with validated answers, on Paper and Spigot.
+- **`DatabaseModule`, `MessagingModule` and `UpdateModule`** — Pooled SQL, messages between servers
+  and proxy, and update checks.
 - **Ownership** — Commands, tasks and files belong to the plugin that asks for them, and are released when
   it is disabled.
-- **Relocated dependencies** — `snakeyaml` ships under `cl.franciscosolis.simplecoreapi.libs` so it
-  never clashes with the server's own copy. `gson` is the one the server provides.
+- **Relocated dependencies** — `snakeyaml`, HikariCP and the MariaDB driver ship under
+  `cl.franciscosolis.simplecoreapi.libs`, so none clashes with another copy.
+  `gson` is the one the server provides.
 
 ---
 
@@ -74,6 +81,7 @@ commands.registerCommand(this, "login", aliases = listOf("l"), permission = "sim
 | Build | Gradle 9.7.1 (multi-project, version catalog) |
 | Server | Paper API 26.3, Spigot-API 26.3-R0.1, BungeeCord API 26.1-R0.1, Velocity API 4.4.1 |
 | Serialization | snakeyaml 2.7 (relocated), gson (provided by the server) |
+| Database | HikariCP 7.1.0, MariaDB driver 3.5.11 (relocated) |
 | Tests | JUnit 6.1.3 + kotlin-test |
 | Packaging | Shadow 9.6.1 |
 | Publishing | Maven Central via `com.vanniktech.maven.publish` |
@@ -341,6 +349,32 @@ autosave.cancel()
 
 Proxies have no main thread, so they only offer the three `runAsync*` methods. Paper adds `runAt`
 (region of a location) and `runFor` (an entity) for Folia; see [`paper`](paper).
+
+---
+
+### `TranslationsModule` (core) and `TextModule` (every platform)
+
+One YAML file per language in your plugin's `lang` folder, with `es_CL → es → default → key`
+fallback. Missing defaults are added without overwriting edits. Placeholder values are never
+interpreted, so they can safely come from players. BungeeCord has no boss bars.
+
+| Platform | Text syntax | `parse` placeholders | Translation placeholders |
+|---|---|---|---|
+| Paper, Velocity | MiniMessage (`<red>`) | `<name>` | `{name}` |
+| Spigot, BungeeCord | `&c`, `&#rrggbb` | `{name}` | `{name}` |
+
+### Items, `MenuModule` and `DialogModule` — Paper and Spigot
+
+An `item { }` builder, inventory menus with buttons and pagination, and native client notices,
+confirmations and forms.
+
+### Data and network
+
+| Module | Platforms | What it does |
+|---|---|---|
+| `DatabaseModule` | core (all) | Pooled SQLite and MySQL/MariaDB: queries, transactions, migrations, async. SQLite needs the server's driver (Paper, Spigot). Remote MySQL uses TLS (`verify-full`) unless you set `sslMode`. |
+| `MessagingModule` | Paper, Spigot, BungeeCord, Velocity | Plugin messages between servers and proxy. Needs a connected player; servers can only trust it behind a proxy running SimpleCoreAPI. |
+| `UpdateModule` | core (all) | Latest release from GitHub, Modrinth or Hangar, asynchronously. Never downloads anything. |
 
 ---
 

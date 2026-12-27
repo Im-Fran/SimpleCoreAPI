@@ -21,12 +21,13 @@ It contains four things:
 
 - **`SimpleCoreAPI`**: the global context (platform, logger, data folder).
 - **`ModuleManager`**: the lazy, reentrant module registry, plus the `requireModule<T>()` shortcut.
-- **The bundled modules**: `FilesModule`, `CompressionModule` and `NetworkingModule`.
+- **The bundled modules**: `FilesModule`, `CompressionModule`, `NetworkingModule`,
+  `TranslationsModule`, `DatabaseModule` and `UpdateModule`.
 - **`Task`**: what every platform's `TasksModule` returns (`isCancelled`, `cancel()`).
 
-Its only external dependencies are `snakeyaml` and `gson`. Neither appears in the public API, and
-the universal jar relocates `snakeyaml` under `cl.franciscosolis.simplecoreapi.libs` and uses the
-`gson` of the server.
+Its external dependencies are `snakeyaml`, `gson`, HikariCP and the MariaDB driver. None appears in
+the public API. The universal jar relocates them under `cl.franciscosolis.simplecoreapi.libs`,
+except `gson`, which every server provides.
 
 ---
 
@@ -198,6 +199,70 @@ translations.reload()
 
 `legacyText("&cHi {name}", mapOf("name" to input))` turns `&` and `&#rrggbb` codes into `§` codes
 without interpreting the ones inside values. The Spigot and BungeeCord `TextModule` are built on it.
+
+### `DatabaseModule`
+
+SQLite and MySQL/MariaDB over JDBC, pooled with HikariCP. MySQL is reached through the MariaDB
+driver. Both libraries are relocated in the universal jar and appear nowhere in the public API.
+
+```kotlin
+val databases = requireModule<DatabaseModule>()
+val db = databases.sqlite(this, File(dataFolder, "data.db"))
+val remote = databases.mysql(this, MySqlConfig("db.example.com", "game", "user", password))
+
+db.migrate(listOf("CREATE TABLE users (name VARCHAR(32) PRIMARY KEY, coins INTEGER)"))
+db.update("INSERT INTO users VALUES (?, ?)", name, 0)
+val coins = db.query("SELECT coins FROM users WHERE name = ?", name) { it.getInt(1) }
+
+db.transaction {                       // rolls back if anything is thrown
+    update("UPDATE users SET coins = coins - ? WHERE name = ?", 5, from)
+    update("UPDATE users SET coins = coins + ? WHERE name = ?", 5, to)
+}
+
+db.async { query("SELECT name FROM users") { it.getString(1) } }
+    .thenAccept { names -> }           // not on the main thread
+```
+
+- **SQLite is not bundled.** Paper and Spigot ship `org.sqlite`; elsewhere add
+  `org.xerial:sqlite-jdbc` yourself, or `sqlite` fails saying so. It uses a single connection.
+- Calls block. `async` runs them on the database's own threads and returns a `CompletableFuture`.
+- Inside `transaction`, use its `query`/`update`: calling the database again throws.
+- `migrate` takes **one statement per entry**, records positions per owner class name (pass
+  `namespace` to fix it) and never repeats one. On SQLite each is atomic. MySQL and MariaDB commit
+  DDL implicitly: a migration that fails halfway may leave changes and runs again, so keep them
+  small and repeatable.
+- Databases stay open while their owner is disabled, so `onDisable` can still save. SimpleCoreAPI
+  closes them when it shuts down; `close()` does it earlier. The same owner reopening the same
+  database gets the open instance.
+- `sslMode` defaults to `disable` only for a loopback host (`localhost`, `127.0.0.0/8`, `[::1]`) and
+  to `verify-full` otherwise: a remote database without TLS needs `sslMode = "disable"` written out.
+- The password is left out of `MySqlConfig.toString()`.
+
+### `UpdateModule`
+
+Asks GitHub Releases, Modrinth or Hangar for the latest release. It never downloads anything.
+
+```kotlin
+val updates = requireModule<UpdateModule>()
+
+updates.github("Im-Fran", "SimpleCoreAPI", version)
+updates.modrinth("project-slug", version, loaders = listOf("paper"))
+updates.hangar("ProjectSlug", version)
+    .thenAccept { if (it.isUpdateAvailable) logger.info("${it.latestVersion}: ${it.url}") }
+```
+
+- Returns a `CompletableFuture<UpdateResult>` (`currentVersion`, `latestVersion`, `url`,
+  `isUpdateAvailable`) without blocking the caller. Callbacks do not run on the main thread.
+- Failures (network, unknown project, unexpected answer) complete the future exceptionally and log
+  nothing. Requests send `User-Agent: SimpleCoreAPI`.
+- `compareVersions(a, b)` is public: semantic order, leading `v` ignored, missing segments are zero,
+  prereleases go before the final release.
+
+### Plugin messages
+
+`PluginMessages` (the envelope format of every platform's `MessagingModule`: `encode`, `decode`,
+size limits) and `ChannelListeners` live here. `decode` returns `null` for anything malformed,
+truncated or with trailing bytes.
 
 ---
 

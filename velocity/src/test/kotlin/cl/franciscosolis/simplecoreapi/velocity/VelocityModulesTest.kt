@@ -3,8 +3,10 @@ package cl.franciscosolis.simplecoreapi.velocity
 import cl.franciscosolis.simplecoreapi.module.ModuleManager
 import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.modules.files.FilesModule
+import cl.franciscosolis.simplecoreapi.modules.messaging.PluginMessages
 import cl.franciscosolis.simplecoreapi.velocity.modules.command.CommandModule
 import cl.franciscosolis.simplecoreapi.velocity.modules.files.yaml
+import cl.franciscosolis.simplecoreapi.velocity.modules.messaging.MessagingModule
 import cl.franciscosolis.simplecoreapi.velocity.modules.tasks.TasksModule
 import com.mojang.brigadier.tree.LiteralCommandNode
 import com.velocitypowered.api.command.BrigadierCommand
@@ -12,12 +14,20 @@ import com.velocitypowered.api.command.Command
 import com.velocitypowered.api.command.CommandManager
 import com.velocitypowered.api.command.CommandMeta
 import com.velocitypowered.api.command.CommandSource
+import com.velocitypowered.api.event.connection.PluginMessageEvent
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent
 import com.velocitypowered.api.plugin.PluginContainer
 import com.velocitypowered.api.plugin.PluginDescription
 import com.velocitypowered.api.plugin.PluginManager
+import com.velocitypowered.api.proxy.Player
 import com.velocitypowered.api.proxy.ProxyServer
+import com.velocitypowered.api.proxy.ServerConnection
+import com.velocitypowered.api.proxy.messages.ChannelIdentifier
+import com.velocitypowered.api.proxy.messages.ChannelMessageSink
+import com.velocitypowered.api.proxy.messages.ChannelMessageSource
+import com.velocitypowered.api.proxy.messages.ChannelRegistrar
+import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier
 import com.velocitypowered.api.scheduler.ScheduledTask
 import com.velocitypowered.api.scheduler.Scheduler
 import com.velocitypowered.api.scheduler.TaskStatus
@@ -62,6 +72,8 @@ class VelocityModulesTest {
 
     /** `delay to repeat` of every scheduled task, in milliseconds. */
     private val scheduled = mutableListOf<Pair<Long, Long>>()
+
+    private val registeredChannels = mutableListOf<String>()
 
     private val commandManager = fake<CommandManager> { method, args ->
         when (method) {
@@ -132,6 +144,10 @@ class VelocityModulesTest {
             "getCommandManager" -> commandManager
             "getPluginManager" -> pluginManager
             "getScheduler" -> scheduler
+            "getChannelRegistrar" -> fake<ChannelRegistrar> { _, args ->
+                registeredChannels += (args[0] as Array<*>).map { (it as ChannelIdentifier).id }
+                null
+            }
             else -> error(method)
         }
     }
@@ -210,6 +226,58 @@ class VelocityModulesTest {
         requireModule<FilesModule>().yaml(first, "data.yml", mapOf("a" to 1)).save()
 
         assertTrue(plugins.resolve("first/data.yml").isFile)
+    }
+
+    private fun message(source: ChannelMessageSource, data: ByteArray, channel: String = PluginMessages.CHANNEL) =
+        PluginMessageEvent(
+            source,
+            fake<ChannelMessageSink> { method, _ -> error(method) },
+            MinecraftChannelIdentifier.from(channel),
+            data,
+        ).also(bootstrap::onPluginMessage)
+
+    @Test
+    fun `the channel is guarded before anyone requests the module`() {
+        val client = fake<Player> { method, _ -> error(method) }
+        val server = fake<ServerConnection> { method, _ -> error(method) }
+
+        assertEquals(listOf(PluginMessages.CHANNEL), registeredChannels)
+        assertFalse(message(client, byteArrayOf(1)).result.isAllowed)
+        assertFalse(message(server, byteArrayOf(1)).result.isAllowed)
+        assertFalse(ModuleManager.isLoaded(MessagingModule::class.java))
+        assertTrue(message(client, byteArrayOf(1), "other:channel").result.isAllowed)
+    }
+
+    @Test
+    fun `only messages from a server reach the listeners, and none is forwarded`() {
+        val client = fake<Player> { method, _ -> error(method) }
+        val server = fake<ServerConnection> { method, _ -> error(method) }
+        val received = mutableListOf<Pair<ServerConnection, String>>()
+        val messaging = requireModule<MessagingModule>()
+        messaging.listen(first, "sync") { source, data -> received += source to data.decodeToString() }
+        val envelope = PluginMessages.encode("first:sync", "hi".toByteArray(), PluginMessages.MAX_TO_PROXY)
+
+        assertFalse(message(client, envelope).result.isAllowed)
+        assertFalse(message(server, envelope).result.isAllowed)
+        assertFalse(message(server, byteArrayOf(9, 9)).result.isAllowed)
+        ModuleManager.releaseOwner(first)
+        message(server, envelope)
+
+        assertEquals(listOf(server to "hi"), received)
+    }
+
+    @Test
+    fun `messages go to the player's server within the size limit`() {
+        val sent = mutableListOf<ByteArray>()
+        val connection = fake<ServerConnection> { _, args -> sent.add(args[1] as ByteArray) }
+        val online = fake<Player> { _, _ -> Optional.of(connection) }
+        val offline = fake<Player> { _, _ -> Optional.empty<ServerConnection>() }
+        val messaging = requireModule<MessagingModule>()
+
+        assertTrue(messaging.send(first, online, "sync", "hi".toByteArray()))
+        assertFalse(messaging.send(first, offline, "sync", "hi".toByteArray()))
+        assertEquals("first:sync", PluginMessages.decode(sent.single())!!.channel)
+        assertFailsWith<IllegalArgumentException> { messaging.send(first, online, "sync", ByteArray(32_767)) }
     }
 
     @Test
