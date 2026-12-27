@@ -116,6 +116,25 @@ class DatabaseModuleTest {
     }
 
     @Test
+    fun `a path with a question mark is rejected, not read as driver settings`() {
+        assertFailsWith<IllegalArgumentException> { database("data.db?journal_mode=OFF") }
+        assertTrue(folder.listFiles()!!.isEmpty())
+    }
+
+    @Test
+    fun `only a loopback host is reached without TLS by default`() {
+        fun mode(host: String) = MySqlConfig(host, "game", "root", "secret").sslMode
+
+        listOf("localhost", "LocalHost", "127.0.0.1", "127.8.9.10", "[::1]").forEach {
+            assertEquals("disable", mode(it), it)
+        }
+        listOf("db.example.com", "10.0.0.5", "127.example.com", "localhost.example.com", "[::2]").forEach {
+            assertEquals("verify-full", mode(it), it)
+        }
+        assertEquals("disable", MySqlConfig("10.0.0.5", "game", "root", "secret", sslMode = "disable").sslMode)
+    }
+
+    @Test
     fun `the MySQL password stays out of toString and errors, and settings are validated`() {
         val config = MySqlConfig("127.0.0.1", "game", "root", "s3cret-value", port = 1)
 

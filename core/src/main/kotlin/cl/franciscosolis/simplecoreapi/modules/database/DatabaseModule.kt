@@ -32,6 +32,7 @@ public class DatabaseModule : Module {
      * The SQLite driver is not bundled: Paper and Spigot ship it.
      *
      * @throws IllegalStateException if the driver is missing.
+     * @throws IllegalArgumentException if the path contains `?`.
      */
     public fun sqlite(owner: Any, file: File): Database {
         try {
@@ -44,6 +45,8 @@ public class DatabaseModule : Module {
             )
         }
         val path = file.canonicalFile
+        // The driver reads whatever follows a `?` as connection settings.
+        require('?' !in path.path) { "A SQLite path cannot contain '?': $path" }
         path.parentFile?.mkdirs()
         return open(owner, "sqlite:$path", path, mysql = false) {
             driverClassName = SQLITE_DRIVER

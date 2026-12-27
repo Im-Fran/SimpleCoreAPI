@@ -172,7 +172,7 @@ driver. Both libraries are relocated in the universal jar and appear nowhere in 
 ```kotlin
 val databases = requireModule<DatabaseModule>()
 val db = databases.sqlite(this, File(dataFolder, "data.db"))
-val remote = databases.mysql(this, MySqlConfig("localhost", "game", "user", password, sslMode = "verify-full"))
+val remote = databases.mysql(this, MySqlConfig("db.example.com", "game", "user", password))
 
 db.migrate(listOf("CREATE TABLE users (name VARCHAR(32) PRIMARY KEY, coins INTEGER)"))
 db.update("INSERT INTO users VALUES (?, ?)", name, 0)
@@ -198,6 +198,8 @@ db.async { query("SELECT name FROM users") { it.getString(1) } }
 - Databases stay open while their owner is disabled, so `onDisable` can still save. SimpleCoreAPI
   closes them when it shuts down; `close()` does it earlier. The same owner reopening the same
   database gets the open instance.
+- `sslMode` defaults to `disable` only for a loopback host (`localhost`, `127.0.0.0/8`, `[::1]`) and
+  to `verify-full` otherwise: a remote database without TLS needs `sslMode = "disable"` written out.
 - The password is left out of `MySqlConfig.toString()`.
 
 ### `UpdateModule`
