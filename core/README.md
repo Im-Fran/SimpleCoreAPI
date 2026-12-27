@@ -164,6 +164,40 @@ Every method takes an optional `headers` map and `timeout`. `download` throws wh
 isn't 2xx and writes nothing in that case. **All calls block**, so on a server run them off the
 main thread.
 
+### `TranslationsModule`
+
+One set of texts per plugin: a folder with a YAML file per language (`en.yml`, `es.yml`,
+`es_CL.yml`).
+
+```kotlin
+val translations = requireModule<TranslationsModule>().open(
+    File("data/lang"),                    // or open(plugin, ...) on a server: <data folder>/lang
+    defaults = mapOf(
+        Locale.ENGLISH to mapOf("welcome" to "Hello {name}"),
+        Locale.of("es") to mapOf("welcome" to "Hola {name}"),
+    ),
+    defaultLocale = Locale.ENGLISH,
+)
+
+translations.get("welcome", Locale.of("es", "CL"), mapOf("name" to "Fran"))   // "Hola Fran"
+translations.reload()
+```
+
+- Lookup order: `es_CL`, `es`, the default language, and finally the key itself.
+- Missing default keys are written to the files; values the admin edited are never overwritten.
+  Writing a file drops its comments.
+- Languages the admin adds (`fr.yml`) are loaded too.
+- Texts are kept in memory: the disk is only read by `open` and `reload()`. A file that cannot be
+  read is logged and keeps the texts it had.
+- Dots nest keys (`menu.title`). A list becomes one text with line breaks.
+- `{name}` placeholders are replaced in a single pass, so a value containing `{other}` is not
+  expanded.
+
+### `legacyText`
+
+`legacyText("&cHi {name}", mapOf("name" to input))` turns `&` and `&#rrggbb` codes into `§` codes
+without interpreting the ones inside values. The Spigot and BungeeCord `TextModule` are built on it.
+
 ---
 
 ## 🧪 Tests

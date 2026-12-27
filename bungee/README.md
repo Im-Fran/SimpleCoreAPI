@@ -123,6 +123,36 @@ The proxy cancels a plugin's tasks when it shuts down.
 
 ---
 
+## 💬 Translations and `TextModule`
+
+Texts use **`&` codes** (`&a`, `&l`, `&#12abef`) and `{name}` placeholders. There is no MiniMessage
+here: Paper and Velocity use it, so a text written for one syntax does not work in the other.
+
+```kotlin
+import cl.franciscosolis.simplecoreapi.bungee.modules.translations.open
+
+val translations = requireModule<TranslationsModule>().open(        // <your data folder>/lang
+    this,
+    mapOf(Locale.ENGLISH to mapOf("welcome" to "&aWelcome {name}")),
+)
+val text = requireModule<TextModule>()
+
+// In the player's client language; the console gets the default one.
+text.send(player, text.translate(translations, player, "welcome", mapOf("name" to player.name)))
+
+text.parse("&7Hi {name}", mapOf("name" to input))
+text.actionBar(player, component)
+text.title(player, title, subtitle, fadeIn = 500.milliseconds, stay = 3.seconds, fadeOut = 1.seconds)
+```
+
+- **Placeholder values are never interpreted**: color codes in them are shown as text. Pass values
+  as placeholders, never concatenate them into the text.
+- URLs are shown as text, not turned into links.
+- `translations.locale(sender)` is the client language, or the default one.
+- BungeeCord has no boss bar API, so there are no boss bars.
+
+---
+
 ## 🔨 Build
 
 ```bash

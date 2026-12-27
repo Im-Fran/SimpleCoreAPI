@@ -181,6 +181,43 @@ tasks.runFor(this, player, delay = 2.seconds, retired = { /* they left */ }) { p
 
 ---
 
+## 💬 Translations and `TextModule`
+
+Texts use **MiniMessage** (`<red>`, `<#12abef>`, `<hover:...>`). Spigot and BungeeCord use `&` codes
+instead: a text written for one syntax does not work in the other.
+
+```kotlin
+import cl.franciscosolis.simplecoreapi.paper.modules.translations.open
+
+val translations = requireModule<TranslationsModule>().open(        // <your data folder>/lang
+    this,
+    mapOf(Locale.ENGLISH to mapOf("welcome" to "<green>Welcome {name}")),
+)
+val text = requireModule<TextModule>()
+
+// In the player's client language; the console gets the default one.
+text.send(player, text.translate(translations, player, "welcome", mapOf("name" to player.name)))
+
+text.parse("<gray>Hi <name>", mapOf("name" to input))
+text.actionBar(player, component)
+text.title(player, title, subtitle, fadeIn = 500.milliseconds, stay = 3.seconds, fadeOut = 1.seconds)
+
+val bar = text.bossBar(this, player, component, progress = 1f)
+bar.text = text.parse("<red>Hurry up")
+bar.progress = 0.5f
+bar.hide()
+```
+
+- **Placeholder values are never interpreted**: a `<click:run_command:...>` typed by a player is
+  shown as text. Pass values as placeholders, never concatenate them into the text.
+- `parse` takes `<name>` placeholders (lowercase names). Translations write `{name}`, which
+  `translate` hands to MiniMessage for you. `{name}` is not replaced inside tag arguments such as
+  `<click:run_command:...>`.
+- `translations.locale(viewer)` is the client language, or the default one.
+- Boss bars stay until `hide()` or until their plugin is disabled.
+
+---
+
 ## 🔨 Build
 
 ```bash
