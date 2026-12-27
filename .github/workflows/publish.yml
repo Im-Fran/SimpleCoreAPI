@@ -7,15 +7,28 @@ on:
     tags: [ 'v*' ]
   workflow_dispatch:
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   publish:
     # From a branch the "version" would be its name and could land in the production group.
     # workflow_dispatch is kept to re-run a release, launched on the tag itself.
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
+      - name: Validar el tag y las credenciales
+        env:
+          CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[A-Za-z0-9.+_-]+$ ]] || { echo "::error::Tag no valido"; exit 1; }
+          [[ -n "$CENTRAL_USERNAME" && -n "$CENTRAL_PASSWORD" ]] || { echo "::error::Faltan MAVEN_CENTRAL_USERNAME y MAVEN_CENTRAL_PASSWORD (token de Central Portal)"; exit 1; }
+
       - uses: actions/checkout@v5
 
       - uses: actions/setup-java@v5
@@ -40,8 +53,12 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
 
+      # gh sube los jars a un borrador y despues publica: con releases inmutables es la unica
+      # forma de adjuntarlos tambien a un pre-release.
       - name: GitHub Release con el jar universal
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/build/libs/*.jar
-          generate_release_notes: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          [[ "$GITHUB_REF_NAME" == *-* ]] && flags+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" dist/build/libs/*.jar --verify-tag --generate-notes "${flags[@]}"

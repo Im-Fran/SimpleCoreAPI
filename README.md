@@ -422,7 +422,8 @@ confirmations and forms.
 A `vX.Y.Z` tag triggers the `publish.yml` workflow: it publishes to Maven Central under
 `cl.franciscosolis` — the release sits in *staging* for manual approval at `central.sonatype.com` —
 and attaches the universal jar to the GitHub release. A `vX.Y.Z-SNAPSHOT` tag publishes under
-`cl.franciscosolis.dev`.
+`cl.franciscosolis.dev` and is
+marked as a pre-release.
 
 Required repository secrets:
 
