@@ -5,6 +5,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 plugins {
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.shadow) apply false
+    alias(libs.plugins.paperweight) apply false
     alias(libs.plugins.maven.publish) apply false
 }
 
