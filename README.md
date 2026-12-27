@@ -61,8 +61,8 @@ commands.registerCommand(this, "login", aliases = listOf("l"), permission = "sim
   Paper's region-aware schedulers and on the proxies.
 - **Ownership** — Commands, tasks and files belong to the plugin that asks for them, and are released when
   it is disabled.
-- **Relocated dependencies** — `snakeyaml` and `gson` ship under
-  `cl.franciscosolis.simplecoreapi.libs` so they never clash with the server's own copies.
+- **Relocated dependencies** — `snakeyaml` ships under `cl.franciscosolis.simplecoreapi.libs` so it
+  never clashes with the server's own copy. `gson` is the one the server provides.
 
 ---
 
@@ -73,7 +73,7 @@ commands.registerCommand(this, "login", aliases = listOf("l"), permission = "sim
 | Language | Kotlin 2.4.20, Java 25 toolchain |
 | Build | Gradle 9.7.1 (multi-project, version catalog) |
 | Server | Paper API 26.3, Spigot-API 26.3-R0.1, BungeeCord API 26.1-R0.1, Velocity API 4.4.1 |
-| Serialization | snakeyaml 2.7, gson 2.14.0 (relocated) |
+| Serialization | snakeyaml 2.7 (relocated), gson (provided by the server) |
 | Tests | JUnit 6.1.3 + kotlin-test |
 | Packaging | Shadow 9.6.1 |
 | Publishing | Maven Central via `com.vanniktech.maven.publish` |

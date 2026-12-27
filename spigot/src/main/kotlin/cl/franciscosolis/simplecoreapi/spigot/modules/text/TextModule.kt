@@ -3,6 +3,7 @@ package cl.franciscosolis.simplecoreapi.spigot.modules.text
 import cl.franciscosolis.simplecoreapi.module.Module
 import cl.franciscosolis.simplecoreapi.modules.text.legacyText
 import cl.franciscosolis.simplecoreapi.modules.translations.Translations
+import cl.franciscosolis.simplecoreapi.spigot.SpigotBootstrap
 import cl.franciscosolis.simplecoreapi.spigot.modules.translations.locale
 import net.md_5.bungee.api.ChatMessageType
 import net.md_5.bungee.api.chat.BaseComponent
@@ -108,9 +109,7 @@ public class TextModule : Module {
     }
 
     override fun onEnable() {
-        // By name, so it is the bootstrap on a server and any stand-in on a mocked one.
-        val self = checkNotNull(Bukkit.getPluginManager().getPlugin("SimpleCoreAPI"))
-        Bukkit.getPluginManager().registerEvents(quitListener, self)
+        Bukkit.getPluginManager().registerEvents(quitListener, SpigotBootstrap.instance)
     }
 
     override fun onOwnerDisable(owner: Any) {

@@ -4,7 +4,16 @@ import cl.franciscosolis.simplecoreapi.Platform
 import cl.franciscosolis.simplecoreapi.SimpleCoreAPI
 import cl.franciscosolis.simplecoreapi.module.ModuleManager
 import cl.franciscosolis.simplecoreapi.paper.modules.command.BrigadierCommands
+import org.bukkit.Bukkit
+import org.bukkit.plugin.Plugin
 import org.bukkit.plugin.java.JavaPlugin
+
+/**
+ * The plugin modules register listeners and tasks with. Found by name, so it is [PaperBootstrap] on
+ * a server and any stand-in on a mocked one, which cannot load that final class.
+ */
+internal fun hostPlugin(): Plugin =
+    checkNotNull(Bukkit.getPluginManager().getPlugin("SimpleCoreAPI")) { "SimpleCoreAPI is not loaded" }
 
 /**
  * Paper plugin that initializes SimpleCoreAPI.

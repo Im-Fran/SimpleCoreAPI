@@ -25,9 +25,15 @@ tasks.shadowJar {
     archiveBaseName = "SimpleCoreAPI"
     archiveClassifier = ""
 
-    // Avoids clashing with the copies the server already ships.
+    // Avoids clashing with the copy the server already ships.
     relocate("org.yaml.snakeyaml", "cl.franciscosolis.simplecoreapi.libs.snakeyaml")
-    relocate("com.google.gson", "cl.franciscosolis.simplecoreapi.libs.gson")
+
+    // Every platform ships gson, and Spigot exposes its types in the dialog events: relocating it
+    // would make those calls fail with NoSuchMethodError.
+    dependencies {
+        exclude(dependency("com.google.code.gson:gson:.*"))
+        exclude(dependency("com.google.errorprone:.*:.*"))
+    }
 
     exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/maven/**")
     mergeServiceFiles()

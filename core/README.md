@@ -25,7 +25,8 @@ It contains four things:
 - **`Task`**: what every platform's `TasksModule` returns (`isCancelled`, `cancel()`).
 
 Its only external dependencies are `snakeyaml` and `gson`. Neither appears in the public API, and
-the universal jar relocates both under `cl.franciscosolis.simplecoreapi.libs`.
+the universal jar relocates `snakeyaml` under `cl.franciscosolis.simplecoreapi.libs` and uses the
+`gson` of the server.
 
 ---
 
@@ -197,6 +198,14 @@ translations.reload()
 
 `legacyText("&cHi {name}", mapOf("name" to input))` turns `&` and `&#rrggbb` codes into `§` codes
 without interpreting the ones inside values. The Spigot and BungeeCord `TextModule` are built on it.
+
+---
+
+## 💬 Dialog forms
+
+`FormField`, `FormValues` and `PendingResponses` are the platform independent half of the
+`DialogModule` of Paper and Spigot: field definitions, validation of what a client sends back, and
+single use answers bound to a player.
 
 ---
 

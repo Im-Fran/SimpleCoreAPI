@@ -169,6 +169,54 @@ bar.hide()
 
 ---
 
+## 🎒 Items
+
+```kotlin
+import cl.franciscosolis.simplecoreapi.spigot.modules.item.item
+
+val sword = item(Material.DIAMOND_SWORD) {
+    name("§bExcalibur")
+    lore("§7A sharp one")
+    enchant(Enchantment.SHARPNESS, 5)
+    glow()
+    meta.isUnbreakable = true   // anything else, straight on the ItemMeta
+}
+```
+
+A plain function, not a module. Texts are legacy strings with `§` color codes already applied.
+
+---
+
+## 🗃 `MenuModule`
+
+Same shape as on [Paper](../paper), with `String` titles.
+
+```kotlin
+val menu = requireModule<MenuModule>().create(this, "Kits", rows = 3)
+menu.set(13, item(Material.BREAD)) { click -> menu.close(click.player) }
+menu.open(player)
+```
+
+Every click and drag is cancelled while a menu is open, actions only run for clicks on the menu
+itself, and `open`/`close` happen on the next tick.
+
+---
+
+## 💬 `DialogModule`
+
+Native client dialogs: `notice`, `confirm` and `form`, with the same shape and guarantees as on
+[Paper](../paper). Texts are legacy strings; button labels default to the client's translations.
+
+```kotlin
+val dialogs = requireModule<DialogModule>()
+
+dialogs.form(this, player, "New home", listOf(FormField.Text("name", "Name"))) { values ->
+    createHome(player, values.text("name"))
+}
+```
+
+---
+
 ## 🔨 Build
 
 ```bash

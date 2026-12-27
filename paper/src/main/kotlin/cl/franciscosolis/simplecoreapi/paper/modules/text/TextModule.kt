@@ -1,5 +1,6 @@
 package cl.franciscosolis.simplecoreapi.paper.modules.text
 
+import cl.franciscosolis.simplecoreapi.paper.hostPlugin
 import cl.franciscosolis.simplecoreapi.paper.modules.translations.locale
 import cl.franciscosolis.simplecoreapi.module.Module
 import cl.franciscosolis.simplecoreapi.modules.translations.Translations
@@ -121,9 +122,7 @@ public class TextModule : Module {
     }
 
     override fun onEnable() {
-        // By name, so it is the bootstrap on a server and any stand-in on a mocked one.
-        val self = checkNotNull(Bukkit.getPluginManager().getPlugin("SimpleCoreAPI"))
-        Bukkit.getPluginManager().registerEvents(quitListener, self)
+        Bukkit.getPluginManager().registerEvents(quitListener, hostPlugin())
     }
 
     override fun onOwnerDisable(owner: Any) {
