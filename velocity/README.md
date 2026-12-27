@@ -1,0 +1,148 @@
+<div align="center">
+
+# 🚀 SimpleCoreAPI — Velocity
+
+**Velocity bootstrap and modules for SimpleCoreAPI, so proxy plugins can use the same module system as the backend servers.**
+
+[![License](https://img.shields.io/badge/license-GPL--3.0-blue)](../LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/Im-Fran/SimpleCoreAPI/ci.yml?label=CI)](https://github.com/Im-Fran/SimpleCoreAPI/actions/workflows/ci.yml)
+[![Velocity](https://img.shields.io/badge/velocity-4.4.1-1bafe0)](https://papermc.io/software/velocity)
+
+</div>
+
+---
+
+## 📖 Overview
+
+`velocity` is published as **`simplecoreapi-velocity`**. It depends on `core` through `api`, so
+the module registry, `FilesModule`, `CompressionModule` and `NetworkingModule` all come along (see
+[`core`](../core)). The Velocity API itself is `compileOnly`, because the proxy provides it.
+
+It adds:
+
+- **`VelocityBootstrap`**: the plugin that `velocity-plugin.json` points to in the universal jar.
+- **`CommandModule`**: registers proxy commands at runtime, simple or Brigadier.
+- **`TasksModule`**: delayed and repeating tasks.
+- **`FilesModule` extensions**: `yaml(plugin, ...)` and `json(plugin, ...)`.
+
+On Velocity a plugin is any object: the `plugin` parameter is the instance the proxy created from
+your `@Plugin` class. Anything else is rejected.
+
+---
+
+## 📦 Installation
+
+```kotlin
+dependencies {
+    compileOnly("cl.franciscosolis:simplecoreapi-velocity:0.2.0")
+}
+```
+
+Use `compileOnly`: SimpleCoreAPI is already installed on the proxy as a plugin. Then declare it as a
+dependency of your plugin:
+
+```kotlin
+@Plugin(id = "myplugin", dependencies = [Dependency(id = "simplecoreapi")])
+```
+
+---
+
+## 🚀 `VelocityBootstrap`
+
+| Phase | What it does |
+|---|---|
+| `ProxyInitializeEvent`, highest priority | `SimpleCoreAPI.init(Platform.VELOCITY, logger, dataDirectory)` |
+| `ProxyShutdownEvent`, lowest priority | `ModuleManager.disableAll()`, then `SimpleCoreAPI.reset()` |
+
+It loads no modules: each one is created the first time a plugin requests it. Request them from your
+`ProxyInitializeEvent` handler or later, not from your constructor.
+
+---
+
+## 📄 Plugin files
+
+```kotlin
+import cl.franciscosolis.simplecoreapi.velocity.modules.files.json
+import cl.franciscosolis.simplecoreapi.velocity.modules.files.yaml
+
+val files = requireModule<FilesModule>()
+val config = files.yaml(this, "config.yml", mapOf("locale" to "en"))   // in plugins/<your id>
+val data = files.json(this, "data.json")
+```
+
+See [`core`](../core) for everything `FilesModule` does.
+
+---
+
+## ⌨️ `CommandModule`
+
+```kotlin
+val commands = requireModule<CommandModule>()
+
+commands.registerCommand(
+    plugin = this,
+    name = "lobby",
+    aliases = listOf("hub"),
+    permission = "network.lobby",
+    tabCompleter = { sender, args -> emptyList() },
+) { sender, args ->
+    sender.sendMessage(Component.text("Sending you to the lobby..."))
+}
+
+commands.registerBrigadier(
+    this,
+    BrigadierCommand(BrigadierCommand.literalArgumentBuilder("glist2").executes { 1 }),
+)
+
+commands.unregisterCommand(this, "lobby")
+commands.commands   // names registered by this module
+```
+
+- Commands are attributed to your plugin and are also reachable as `<plugin id>:<name>`.
+- Registering a name again from the same plugin replaces the command. A name or alias held by
+  anything else, the proxy's own commands included, is left alone: yours keeps the rest and
+  `<plugin id>:<name>`. A Brigadier command whose name is taken is renamed to that.
+- Without the `permission`, Velocity treats the command as unknown and forwards it to the backend
+  server. Brigadier commands express permissions with `requires`.
+- On shutdown, the module unregisters every command it added.
+
+---
+
+## ⏱ `TasksModule`
+
+Velocity has no main thread, so every task is asynchronous.
+
+```kotlin
+val tasks = requireModule<TasksModule>()
+
+tasks.runAsync(this) { }
+tasks.runAsyncLater(this, 5.seconds) { }
+val timer = tasks.runAsyncTimer(this, 1.minutes) { }   // first run after one period, or pass `delay`
+timer.cancel()
+```
+
+Durations are rounded up to whole milliseconds. Negative delays and periods of zero are rejected.
+The proxy cancels every task when it shuts down.
+
+---
+
+## 🔨 Build
+
+```bash
+./gradlew :velocity:build
+```
+
+This module produces only the library artifact. The installable plugin jar comes from
+`./gradlew :dist:shadowJar`.
+
+---
+
+## 📄 License
+
+**GNU General Public License v3.0**. See [LICENSE](../LICENSE).
+
+---
+
+<div align="center">
+Made with ☕ by <a href="https://franciscosolis.cl">Fran</a>
+</div>

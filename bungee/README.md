@@ -22,6 +22,7 @@ It adds:
 
 - **`BungeeBootstrap`**: the BungeeCord `Plugin` that `bungee.yml` points to in the universal jar.
 - **`CommandModule`**: registers proxy commands at runtime.
+- **`TasksModule`**: delayed and repeating tasks.
 - **`FilesModule` extensions**: `yaml(plugin, ...)` and `json(plugin, ...)`.
 
 ---
@@ -101,6 +102,24 @@ commands.commands   // names registered by this module
   anything else, the proxy's own commands included, is left alone: yours keeps the rest and
   `<plugin>:<name>`.
 - On shutdown, the module unregisters every command it added.
+
+---
+
+## ⏱ `TasksModule`
+
+BungeeCord has no main thread, so every task is asynchronous.
+
+```kotlin
+val tasks = requireModule<TasksModule>()
+
+tasks.runAsync(this) { }
+tasks.runAsyncLater(this, 5.seconds) { }
+val timer = tasks.runAsyncTimer(this, 1.minutes) { }   // first run after one period, or pass `delay`
+timer.cancel()
+```
+
+Durations are rounded up to whole milliseconds. Negative delays and periods of zero are rejected.
+The proxy cancels a plugin's tasks when it shuts down.
 
 ---
 

@@ -22,6 +22,7 @@ It adds:
 
 - **`SpigotBootstrap`**: the `JavaPlugin` that `plugin.yml` points to in the universal jar.
 - **`CommandModule`**: registers commands at runtime.
+- **`TasksModule`**: delayed, repeating and asynchronous tasks.
 - **`FilesModule` extensions**: `yaml(plugin, ...)` and `json(plugin, ...)`.
 
 ---
@@ -110,6 +111,26 @@ Spigot doesn't expose the `CommandMap` in its API, so the module uses reflection
 `SimpleCommandMap.knownCommands` field. Removing the entry from that field is what really frees the
 command name once it's unregistered. If the field can't be accessed, unregistering still works
 through `Command#unregister`, but the name stays taken.
+
+---
+
+## ⏱ `TasksModule`
+
+```kotlin
+val tasks = requireModule<TasksModule>()
+
+tasks.run(this) { }                               // next tick, main thread
+tasks.runLater(this, 5.seconds) { }
+val timer = tasks.runTimer(this, 1.minutes) { }   // first run after one period, or pass `delay`
+timer.cancel()
+
+tasks.runAsync(this) { }
+tasks.runAsyncLater(this, 5.seconds) { }
+tasks.runAsyncTimer(this, 1.minutes, delay = 0.seconds) { }
+```
+
+Durations are rounded up to whole ticks (50 ms), with a minimum of one. Negative delays and periods
+of zero are rejected. The server cancels a plugin's tasks when it is disabled.
 
 ---
 

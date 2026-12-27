@@ -2,7 +2,7 @@
 
 # 🧩 SimpleCoreAPI
 
-**A modular Kotlin API for building Minecraft plugins on Paper, Spigot and BungeeCord — without shipping the same library inside every plugin.**
+**A modular Kotlin API for building Minecraft plugins on Paper, Spigot, BungeeCord and Velocity — without shipping the same library inside every plugin.**
 
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/Im-Fran/SimpleCoreAPI/ci.yml?label=CI)](https://github.com/Im-Fran/SimpleCoreAPI/actions/workflows/ci.yml)
@@ -26,7 +26,8 @@ every plugin shares the same one. A server that only touches files never instant
 module.
 
 The core (`simplecoreapi-core`) has no Minecraft dependencies and works in any JVM project: its 40
-tests run without starting a server.
+tests run without starting a server. Another 15 cover the Paper module (MockBukkit) and 6 the Velocity
+ones (hand-written fakes).
 
 ```kotlin
 val commands = requireModule<CommandModule>()
@@ -44,8 +45,9 @@ commands.registerCommand(this, "login", aliases = listOf("l"), permission = "sim
   reentrant, so a module can request others from its own constructor.
 - **Circular dependency detection** — `A → B → A` is reported with the full chain instead of blowing
   the stack.
-- **One jar for all three platforms** — Paper reads `paper-plugin.yml`, Spigot reads `plugin.yml`
-  and BungeeCord reads `bungee.yml`; each one loads only its own bootstrap.
+- **One jar for all four platforms** — Paper reads `paper-plugin.yml`, Spigot reads `plugin.yml`,
+  BungeeCord reads `bungee.yml` and Velocity reads `velocity-plugin.json`; each one loads only its
+  own bootstrap.
 - **Third-party modules with zero setup** — Any class implementing `Module` with a no-argument
   constructor works, no matter which jar it comes from. Your plugins can expose modules to each
   other.
@@ -54,8 +56,10 @@ commands.registerCommand(this, "login", aliases = listOf("l"), permission = "sim
 - **`CompressionModule`** — Zip, unzip and gzip on top of `java.util.zip`, with zip slip protection.
 - **`NetworkingModule`** — HTTP and downloads on the JDK `HttpClient`, no dependencies.
 - **`CommandModule`** — Register commands at runtime without declaring them in your descriptor. Same
-  signature on all three platforms, plus Brigadier access on Paper.
-- **Ownership** — Commands and files belong to the plugin that asks for them, and are released when
+  shape on all four platforms, plus Brigadier access on Paper and Velocity.
+- **`TasksModule`** — Delayed, repeating and asynchronous tasks with `kotlin.time.Duration`, on
+  Paper's region-aware schedulers and on the proxies.
+- **Ownership** — Commands, tasks and files belong to the plugin that asks for them, and are released when
   it is disabled.
 - **Relocated dependencies** — `snakeyaml` and `gson` ship under
   `cl.franciscosolis.simplecoreapi.libs` so they never clash with the server's own copies.
@@ -68,7 +72,7 @@ commands.registerCommand(this, "login", aliases = listOf("l"), permission = "sim
 |-------|-----------|
 | Language | Kotlin 2.4.20, Java 25 toolchain |
 | Build | Gradle 9.7.1 (multi-project, version catalog) |
-| Server | Paper API 26.3, Spigot-API 26.3-R0.1, BungeeCord API 26.1-R0.1 |
+| Server | Paper API 26.3, Spigot-API 26.3-R0.1, BungeeCord API 26.1-R0.1, Velocity API 4.4.1 |
 | Serialization | snakeyaml 2.7, gson 2.14.0 (relocated) |
 | Tests | JUnit 6.1.3 + kotlin-test |
 | Packaging | Shadow 9.6.1 |
@@ -82,7 +86,7 @@ commands.registerCommand(this, "login", aliases = listOf("l"), permission = "sim
 To **run** SimpleCoreAPI on your server:
 
 - **Java 25** or newer
-- **Paper 26.3+**, **Spigot 26.3+** or a recent **BungeeCord**
+- **Paper 26.3+**, **Spigot 26.3+**, a recent **BungeeCord** or **Velocity 4**
 
 To **build** this repository:
 
@@ -97,7 +101,7 @@ To **build** this repository:
 
 Download `SimpleCoreAPI-<version>.jar` from the
 [releases](https://github.com/Im-Fran/SimpleCoreAPI/releases) and drop it into `plugins/`. The same
-jar works on all three platforms.
+jar works on all four platforms.
 
 ### Use it from your plugin
 
@@ -111,6 +115,7 @@ dependencies {
     compileOnly("cl.franciscosolis:simplecoreapi-paper:0.1.0")
     // compileOnly("cl.franciscosolis:simplecoreapi-spigot:0.1.0")
     // compileOnly("cl.franciscosolis:simplecoreapi-bungee:0.1.0")
+    // compileOnly("cl.franciscosolis:simplecoreapi-velocity:0.2.0")
 }
 ```
 
@@ -120,7 +125,7 @@ Development builds are published under the `cl.franciscosolis.dev` group.
 Declare the dependency in your descriptor so the server loads SimpleCoreAPI first:
 
 <table>
-<tr><th>Paper — <code>paper-plugin.yml</code></th><th>Spigot — <code>plugin.yml</code></th><th>Bungee — <code>bungee.yml</code></th></tr>
+<tr><th>Paper — <code>paper-plugin.yml</code></th><th>Spigot — <code>plugin.yml</code></th><th>Bungee — <code>bungee.yml</code></th><th>Velocity — <code>@Plugin</code></th></tr>
 <tr valign="top"><td>
 
 ```yaml
@@ -142,6 +147,14 @@ depend: [ SimpleCoreAPI ]
 
 ```yaml
 depends: [ SimpleCoreAPI ]
+```
+
+</td><td>
+
+```kotlin
+dependencies = [
+    Dependency(id = "simplecoreapi"),
+]
 ```
 
 </td></tr>
@@ -266,11 +279,12 @@ net.download("https://example.com/file.zip", File("downloads/file.zip"))
 
 Calls are blocking: run them off the server's main thread.
 
-### `CommandModule` — Paper, Spigot and BungeeCord
+### `CommandModule` — Paper, Spigot, BungeeCord and Velocity
 
 Registers commands without declaring them in your descriptor, at any time and not just during
-startup. The signature is the same on all three platforms; the `sender` is always the native type of
-each one, with no conversion layers in between.
+startup. The call has the same shape on all four platforms; the `sender` is always the native type of
+each one, with no conversion layers in between. On Velocity `plugin` is your `@Plugin` instance,
+and `registerBrigadier` takes a `BrigadierCommand` (see [`velocity`](velocity)).
 
 Every command belongs to the plugin passed first: it is also reachable as `<plugin>:<name>`, a name
 another plugin holds is never taken from it, and it is removed when its plugin is disabled.
@@ -315,6 +329,19 @@ Call `registerBrigadier` from your plugin's `onEnable`: Paper fires the registra
 plugins are enabled. If you call it later, the commands will not show up until the next datapack
 reload; use `registerCommand` for those cases.
 
+### `TasksModule` — Paper, Spigot, BungeeCord and Velocity
+
+```kotlin
+val tasks = requireModule<TasksModule>()
+
+tasks.runLater(this, 5.seconds) { announce() }                  // server thread (Paper and Spigot)
+val autosave = tasks.runAsyncTimer(this, 5.minutes) { save() }  // every platform
+autosave.cancel()
+```
+
+Proxies have no main thread, so they only offer the three `runAsync*` methods. Paper adds `runAt`
+(region of a location) and `runFor` (an entity) for Folia; see [`paper`](paper).
+
 ---
 
 ## 🏗 Layout and build
@@ -325,11 +352,12 @@ reload; use `registerCommand` for those cases.
 | [`paper`](paper) | `simplecoreapi-paper` | Paper 26.3 bootstrap and modules |
 | [`spigot`](spigot) | `simplecoreapi-spigot` | Spigot 26.3 bootstrap and modules |
 | [`bungee`](bungee) | `simplecoreapi-bungee` | BungeeCord bootstrap and modules |
-| `dist` | — | Universal jar with all three platforms and `kotlin-stdlib` |
+| [`velocity`](velocity) | `simplecoreapi-velocity` | Velocity bootstrap and modules |
+| `dist` | — | Universal jar with all four platforms and `kotlin-stdlib` |
 | `example-plugin` | — | Example plugin, end-to-end verification |
 
 ```bash
-./gradlew build              # compiles the 6 subprojects and runs the tests
+./gradlew build              # compiles the 7 subprojects and runs the tests
 ./gradlew :core:test         # core tests only, no Minecraft server involved
 ./gradlew :dist:shadowJar    # universal jar in dist/build/libs/
 ./gradlew publishToMavenLocal

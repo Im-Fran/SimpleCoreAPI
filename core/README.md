@@ -14,14 +14,15 @@
 ## 📖 Overview
 
 `core` is published as **`simplecoreapi-core`**. It has no Minecraft dependencies, so it works in
-any JVM project as well as underneath the [`paper`](../paper), [`spigot`](../spigot) and
-[`bungee`](../bungee) modules, which all expose it through `api(project(":core"))`.
+any JVM project as well as underneath the [`paper`](../paper), [`spigot`](../spigot),
+[`bungee`](../bungee) and [`velocity`](../velocity) modules, which all expose it through `api(project(":core"))`.
 
-It contains three things:
+It contains four things:
 
 - **`SimpleCoreAPI`**: the global context (platform, logger, data folder).
 - **`ModuleManager`**: the lazy, reentrant module registry, plus the `requireModule<T>()` shortcut.
 - **The bundled modules**: `FilesModule`, `CompressionModule` and `NetworkingModule`.
+- **`Task`**: what every platform's `TasksModule` returns (`isCancelled`, `cancel()`).
 
 Its only external dependencies are `snakeyaml` and `gson`. Neither appears in the public API, and
 the universal jar relocates both under `cl.franciscosolis.simplecoreapi.libs`.
@@ -37,15 +38,15 @@ dependencies {
 }
 ```
 
-On a Minecraft server, depend on the platform artifact (`simplecoreapi-paper`, `-spigot` or
-`-bungee`) with `compileOnly` instead. Each one already brings `core` along.
+On a Minecraft server, depend on the platform artifact (`simplecoreapi-paper`, `-spigot`,
+`-bungee` or `-velocity`) with `compileOnly` instead. Each one already brings `core` along.
 
 ---
 
 ## 🌍 `SimpleCoreAPI` and `Platform`
 
 ```kotlin
-SimpleCoreAPI.platform      // PAPER, SPIGOT, BUNGEE or STANDALONE
+SimpleCoreAPI.platform      // PAPER, SPIGOT, BUNGEE, VELOCITY or STANDALONE
 SimpleCoreAPI.logger        // the platform logger, or a plain java.util.logging one
 SimpleCoreAPI.dataFolder    // plugins/SimpleCoreAPI on a server, ./simplecoreapi standalone
 

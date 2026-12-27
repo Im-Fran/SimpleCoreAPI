@@ -22,7 +22,12 @@ It adds:
 
 - **`PaperBootstrap`**: the `JavaPlugin` that `paper-plugin.yml` points to in the universal jar.
 - **`CommandModule`**: registers commands at runtime, plus direct Brigadier access.
+- **`TasksModule`**: delayed, repeating, asynchronous, region and entity tasks.
 - **`FilesModule` extensions**: `yaml(plugin, ...)` and `json(plugin, ...)`.
+
+> **Folia is not supported yet.** The modules are written for Folia's threading rules, but the
+> descriptor does not declare `folia-supported: true`: that will only happen after testing on a real
+> Folia server.
 
 ---
 
@@ -144,6 +149,35 @@ fires that event after plugins are enabled, so **call `registerBrigadier` from y
 commands registered late, use `registerCommand`.
 
 On shutdown, the module unregisters every command it added and clears the Brigadier builders.
+
+---
+
+## ⏱ `TasksModule`
+
+```kotlin
+val tasks = requireModule<TasksModule>()
+
+tasks.run(this) { }                               // next tick
+tasks.runLater(this, 5.seconds) { }
+val timer = tasks.runTimer(this, 1.minutes) { }   // first run after one period, or pass `delay`
+timer.cancel()
+
+tasks.runAsync(this) { }
+tasks.runAsyncLater(this, 5.seconds) { }
+tasks.runAsyncTimer(this, 1.minutes, delay = 0.seconds) { }
+
+// Folia: the thread that owns a block or an entity. Both take `delay` and `period`.
+tasks.runAt(this, location) { location.block.type = Material.STONE }
+tasks.runFor(this, player, delay = 2.seconds, retired = { /* they left */ }) { player.heal(2.0) }
+```
+
+- `run`, `runLater` and `runTimer` use the global region scheduler (the main thread on Paper), the
+  `Async` ones the async scheduler.
+- Tick based durations are rounded up to whole ticks (50 ms), with a minimum of one. Negative delays
+  and periods of zero are rejected.
+- A removed entity cannot run tasks: `runFor` then calls `retired` instead. If it was already
+  removed, `retired` runs immediately on the calling thread and `runFor` returns `null`.
+- The server cancels a plugin's tasks when it is disabled.
 
 ---
 
