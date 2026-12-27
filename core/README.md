@@ -266,6 +266,14 @@ truncated or with trailing bytes.
 
 ---
 
+## ⌨️ Command trees and chat buttons
+
+`command`, `literal`, `argument`, `choice`, `runs` and `suggest` are a small Kotlin layer over
+Brigadier, which every platform ships. `CommandTree` runs and completes such a tree where the server
+has no registration for it, and `PendingButtons` keeps track of clickable chat messages.
+
+---
+
 ## 💬 Dialog forms
 
 `FormField`, `FormValues` and `PendingResponses` are the platform independent half of the

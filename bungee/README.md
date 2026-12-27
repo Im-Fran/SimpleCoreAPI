@@ -103,6 +103,38 @@ commands.commands   // names registered by this module
   `<plugin>:<name>`.
 - On shutdown, the module unregisters every command it added.
 
+### Command trees (Brigadier)
+
+Subcommands, typed arguments, choices, per-node permissions and filtered suggestions. The same
+helpers work on every platform; only the source type changes.
+
+```kotlin
+import cl.franciscosolis.simplecoreapi.modules.command.*
+import cl.franciscosolis.simplecoreapi.bungee.modules.command.*
+
+val home = command<CommandSender>("home") {
+    literal("set") {
+        argument("name", StringArgumentType.word()) {
+            suggest { listOf("base", "farm") }            // filtered by what was typed
+            runs { ctx -> set(ctx.source, StringArgumentType.getString(ctx, "name")) }
+        }
+    }
+    literal("limit") {
+        permission("homes.admin")                            // hidden without it
+        argument("amount", IntegerArgumentType.integer(1, 10)) { runs { limit(IntegerArgumentType.getInteger(it, "amount")) } }
+    }
+    literal("tp") {
+        playerArgument("target") { runs { ctx -> teleport(ctx.player("target")) } }
+    }
+    choice(listOf("list", "clear")) { option -> runs { run(option) } }
+}
+
+requireModule<CommandModule>().register(this, home, aliases = listOf("h"))
+```
+
+BungeeCord has no Brigadier registration: SimpleCoreAPI parses and completes the tree on the server,
+and answers a wrong input with the error and the usage.
+
 ---
 
 ## ⏱ `TasksModule`
@@ -150,6 +182,28 @@ text.title(player, title, subtitle, fadeIn = 500.milliseconds, stay = 3.seconds,
 - URLs are shown as text, not turned into links.
 - `translations.locale(sender)` is the client language, or the default one.
 - BungeeCord has no boss bar API, so there are no boss bars.
+
+---
+
+## 🔘 `ChatModule`
+
+A dialog that lives in the chat: a message with buttons that run your code when clicked.
+
+```kotlin
+requireModule<ChatModule>().send(
+    this, player, TextComponent("Delete your home?"),
+    listOf(
+        ChatButton(TextComponent("[Yes]")) { deleteHome(it) },
+        ChatButton(TextComponent("[No]")) { },
+    ),
+    timeout = 1.minutes,
+)
+```
+
+- Only the player who received the message can click it: one button, once, before `timeout` (five
+  minutes by default). A button can also carry a `hover` text.
+- Several messages can be waiting at once (the latest 50 per player).
+- Buttons stop working when the player leaves or your plugin is disabled.
 
 ---
 

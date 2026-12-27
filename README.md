@@ -25,7 +25,7 @@ not a single instance in memory: the first call to `requireModule<T>()` creates 
 every plugin shares the same one. A server that only touches files never instantiates the networking
 module.
 
-The core (`simplecoreapi-core`) has no Minecraft dependencies and works in any JVM project: its 70
+The core (`simplecoreapi-core`) has no Minecraft dependencies and works in any JVM project: its 76
 tests run without starting a server. Another 32 cover the Paper modules (MockBukkit), 9 the Velocity
 ones (hand-written fakes) and 1 the Spigot ones.
 
@@ -59,6 +59,8 @@ commands.registerCommand(this, "login", aliases = listOf("l"), permission = "sim
   shape on all four platforms, plus Brigadier access on Paper and Velocity.
 - **`TasksModule`** — Delayed, repeating and asynchronous tasks with `kotlin.time.Duration`, on
   Paper's region-aware schedulers and on the proxies.
+- **Command trees and `ChatModule`** — Brigadier subcommands with typed arguments and suggestions on
+  all four platforms, and clickable buttons in the chat.
 - **`TranslationsModule` and `TextModule`** — One file per language and texts in each player's own,
   plus messages, titles, action bars and boss bars that never interpret what a player typed.
 - **`MenuModule` and `DialogModule`** — Inventory menus safe against item duplication and native
@@ -336,6 +338,22 @@ commands.registerBrigadier(this) { registrar ->
 Call `registerBrigadier` from your plugin's `onEnable`: Paper fires the registration event after
 plugins are enabled. If you call it later, the commands will not show up until the next datapack
 reload; use `registerCommand` for those cases.
+
+Command trees add subcommands, typed arguments, choices, permissions and suggestions, natively on
+Paper and Velocity and run by SimpleCoreAPI on Spigot and BungeeCord:
+
+```kotlin
+val home = command<CommandSource>("home") {
+    literal("set") {
+        argument("name", StringArgumentType.word()) { runs { ctx -> set(StringArgumentType.getString(ctx, "name")) } }
+    }
+}
+requireModule<CommandModule>().register(this, home)
+```
+
+### `ChatModule` — Paper, Spigot, BungeeCord and Velocity
+
+Messages with clickable buttons, bound to the player who received them, single use and expiring.
 
 ### `TasksModule` — Paper, Spigot, BungeeCord and Velocity
 

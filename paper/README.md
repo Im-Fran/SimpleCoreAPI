@@ -150,6 +150,43 @@ commands registered late, use `registerCommand`.
 
 On shutdown, the module unregisters every command it added and clears the Brigadier builders.
 
+### Command trees (Brigadier)
+
+Subcommands, typed arguments, choices, per-node permissions and filtered suggestions. The same
+helpers work on every platform; only the source type changes.
+
+```kotlin
+import cl.franciscosolis.simplecoreapi.modules.command.*
+import cl.franciscosolis.simplecoreapi.paper.modules.command.*
+
+val home = command<CommandSourceStack>("home") {
+    literal("set") {
+        argument("name", StringArgumentType.word()) {
+            suggest { listOf("base", "farm") }            // filtered by what was typed
+            runs { ctx -> set(ctx.source, StringArgumentType.getString(ctx, "name")) }
+        }
+    }
+    literal("limit") {
+        permission("homes.admin")                            // hidden without it
+        argument("amount", IntegerArgumentType.integer(1, 10)) { runs { limit(IntegerArgumentType.getInteger(it, "amount")) } }
+    }
+    literal("tp") {
+        argument("target", ArgumentTypes.player()) {
+            runs { ctx ->
+                val target = ctx.getArgument("target", PlayerSelectorArgumentResolver::class.java)
+                teleport(target.resolve(ctx.source).first())
+            }
+        }
+    }
+    choice(listOf("list", "clear")) { option -> runs { run(option) } }
+}
+
+requireModule<CommandModule>().register(this, home, aliases = listOf("h"))
+```
+
+Registered natively: call `register` from `onEnable`. For players, entities and other Minecraft values
+use Paper's `ArgumentTypes`, which bring native selectors.
+
 ---
 
 ## ⏱ `TasksModule`
@@ -296,6 +333,28 @@ dialogs.form(this, player, Component.text("New home"), fields) { values ->
 - In a confirmation, **Escape counts as the no button** (`false`): do not hang anything destructive
   on `false`.
 - Only the latest dialog shown to a player can be answered.
+
+---
+
+## 🔘 `ChatModule`
+
+A dialog that lives in the chat: a message with buttons that run your code when clicked.
+
+```kotlin
+requireModule<ChatModule>().send(
+    this, player, Component.text("Delete your home?"),
+    listOf(
+        ChatButton(Component.text("[Yes]")) { deleteHome(it) },
+        ChatButton(Component.text("[No]")) { },
+    ),
+    timeout = 1.minutes,
+)
+```
+
+- Only the player who received the message can click it: one button, once, before `timeout` (five
+  minutes by default). A button can also carry a `hover` text.
+- Several messages can be waiting at once (the latest 50 per player).
+- Buttons stop working when the player leaves or your plugin is disabled.
 
 ---
 

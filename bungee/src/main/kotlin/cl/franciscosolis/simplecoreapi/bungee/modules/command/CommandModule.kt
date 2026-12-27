@@ -1,8 +1,11 @@
 package cl.franciscosolis.simplecoreapi.bungee.modules.command
 
 import cl.franciscosolis.simplecoreapi.module.Module
+import cl.franciscosolis.simplecoreapi.modules.command.CommandTree
+import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import net.md_5.bungee.api.CommandSender
 import net.md_5.bungee.api.ProxyServer
+import net.md_5.bungee.api.chat.TextComponent
 import net.md_5.bungee.api.plugin.Command
 import net.md_5.bungee.api.plugin.Plugin
 import net.md_5.bungee.api.plugin.TabExecutor
@@ -25,6 +28,30 @@ public class CommandModule : Module {
     private val registered = LinkedHashMap<Pair<Plugin, String>, Command>()
 
     /**
+     * Registers a command tree built with `command<CommandSender>(...)`. There is no Brigadier
+     * registration here, so SimpleCoreAPI parses and completes it on the server: a wrong input is
+     * answered with the error and the usage, and clients see suggestions but no colored syntax.
+     *
+     * @param permission required for the whole command; subcommands use `permission(...)`.
+     */
+    @Synchronized
+    public fun register(
+        plugin: Plugin,
+        command: LiteralArgumentBuilder<CommandSender>,
+        aliases: List<String> = emptyList(),
+        permission: String? = null,
+    ): Command {
+        val tree = CommandTree(command)
+        return registerCommand(
+            plugin,
+            tree.name,
+            aliases = aliases,
+            permission = permission,
+            tabCompleter = { sender, args -> tree.suggest(sender, args) },
+        ) { sender, args -> tree.execute(sender, args) { sender.sendMessage(TextComponent(it)) } }
+    }
+
+    /**
      * Registers a command.
      *
      * Registering a name again with the same [plugin] replaces the command. BungeeCord would
@@ -38,6 +65,7 @@ public class CommandModule : Module {
      * @param tabCompleter completion suggestions, or `null` to offer none.
      * @return the registered command, usable with [unregisterCommand].
      */
+    @Synchronized
     public fun registerCommand(
         plugin: Plugin,
         name: String,
@@ -71,6 +99,7 @@ public class CommandModule : Module {
     }
 
     /** Removes a command that [plugin] registered through this module. @return `true` if it existed. */
+    @Synchronized
     public fun unregisterCommand(plugin: Plugin, name: String): Boolean {
         val command = registered.remove(plugin to name.lowercase()) ?: return false
         ProxyServer.getInstance().pluginManager.unregisterCommand(command)
@@ -78,12 +107,15 @@ public class CommandModule : Module {
     }
 
     /** Names of the commands registered by this module, from every plugin. */
-    public val commands: Set<String> get() = registered.keys.map { it.second }.toSet()
+    public val commands: Set<String>
+        @Synchronized get() = registered.keys.map { it.second }.toSet()
 
+    @Synchronized
     override fun onOwnerDisable(owner: Any) {
         registered.keys.filter { it.first === owner }.forEach { unregisterCommand(it.first, it.second) }
     }
 
+    @Synchronized
     override fun onDisable() {
         registered.values.forEach { ProxyServer.getInstance().pluginManager.unregisterCommand(it) }
         registered.clear()

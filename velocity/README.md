@@ -106,6 +106,37 @@ commands.commands   // names registered by this module
   server. Brigadier commands express permissions with `requires`.
 - On shutdown, the module unregisters every command it added.
 
+### Command trees (Brigadier)
+
+Subcommands, typed arguments, choices, per-node permissions and filtered suggestions. The same
+helpers work on every platform; only the source type changes.
+
+```kotlin
+import cl.franciscosolis.simplecoreapi.modules.command.*
+import cl.franciscosolis.simplecoreapi.velocity.modules.command.*
+
+val home = command<CommandSource>("home") {
+    literal("set") {
+        argument("name", StringArgumentType.word()) {
+            suggest { listOf("base", "farm") }            // filtered by what was typed
+            runs { ctx -> set(ctx.source, StringArgumentType.getString(ctx, "name")) }
+        }
+    }
+    literal("limit") {
+        permission("homes.admin")                            // hidden without it
+        argument("amount", IntegerArgumentType.integer(1, 10)) { runs { limit(IntegerArgumentType.getInteger(it, "amount")) } }
+    }
+    literal("tp") {
+        playerArgument("target") { runs { ctx -> teleport(ctx.player("target")) } }
+    }
+    choice(listOf("list", "clear")) { option -> runs { run(option) } }
+}
+
+requireModule<CommandModule>().register(this, home, aliases = listOf("h"))
+```
+
+Registered natively, at any time.
+
 ---
 
 ## ⏱ `TasksModule`
@@ -162,6 +193,28 @@ bar.hide()
 - Boss bars stay until `hide()` or until the proxy shuts down (it has no plugin disable event). A bar
   shown to one player is also removed when they disconnect; one shown to a composite audience, such
   as the whole proxy, is not.
+
+---
+
+## 🔘 `ChatModule`
+
+A dialog that lives in the chat: a message with buttons that run your code when clicked.
+
+```kotlin
+requireModule<ChatModule>().send(
+    this, player, Component.text("Delete your home?"),
+    listOf(
+        ChatButton(Component.text("[Yes]")) { deleteHome(it) },
+        ChatButton(Component.text("[No]")) { },
+    ),
+    timeout = 1.minutes,
+)
+```
+
+- Only the player who received the message can click it: one button, once, before `timeout` (five
+  minutes by default). A button can also carry a `hover` text.
+- Several messages can be waiting at once (the latest 50 per player).
+- Buttons stop working when the player leaves or your plugin is disabled.
 
 ---
 

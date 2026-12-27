@@ -2,6 +2,8 @@ package cl.franciscosolis.simplecoreapi.paper.modules.command
 
 import cl.franciscosolis.simplecoreapi.module.Module
 import cl.franciscosolis.simplecoreapi.paper.PaperBootstrap
+import com.mojang.brigadier.builder.LiteralArgumentBuilder
+import io.papermc.paper.command.brigadier.CommandSourceStack
 import io.papermc.paper.command.brigadier.Commands
 import org.bukkit.Bukkit
 import org.bukkit.command.Command
@@ -95,6 +97,20 @@ public class CommandModule : Module {
         registered[plugin to label] = command
         refreshClients()
         return command
+    }
+
+    /**
+     * Registers a command tree built with `command<CommandSourceStack>(...)`, natively. Same rules as
+     * [registerBrigadier]: call it from your plugin's `onEnable`.
+     */
+    public fun register(
+        plugin: Plugin,
+        command: LiteralArgumentBuilder<CommandSourceStack>,
+        aliases: List<String> = emptyList(),
+        description: String? = null,
+    ) {
+        val node = command.build()
+        registerBrigadier(plugin) { it.register(node, description, aliases) }
     }
 
     /**

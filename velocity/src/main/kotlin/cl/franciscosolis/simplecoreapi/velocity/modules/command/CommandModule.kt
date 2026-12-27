@@ -3,6 +3,7 @@ package cl.franciscosolis.simplecoreapi.velocity.modules.command
 import cl.franciscosolis.simplecoreapi.module.Module
 import cl.franciscosolis.simplecoreapi.velocity.VelocityBootstrap
 import cl.franciscosolis.simplecoreapi.velocity.idOf
+import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.velocitypowered.api.command.BrigadierCommand
 import com.velocitypowered.api.command.Command
 import com.velocitypowered.api.command.CommandMeta
@@ -61,6 +62,13 @@ public class CommandModule : Module {
         }
         return register(plugin, name, aliases) { command }
     }
+
+    /** Registers a command tree built with `command<CommandSource>(...)`, natively. */
+    public fun register(
+        plugin: Any,
+        command: LiteralArgumentBuilder<CommandSource>,
+        aliases: List<String> = emptyList(),
+    ): CommandMeta = registerBrigadier(plugin, BrigadierCommand(command), aliases)
 
     /**
      * Registers a Brigadier command, named after its literal node. Permissions are expressed with

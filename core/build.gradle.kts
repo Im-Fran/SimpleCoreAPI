@@ -9,4 +9,9 @@ dependencies {
     implementation(libs.hikari)
     implementation(libs.mariadb)
     testImplementation(libs.sqlite.jdbc)
+
+    // Every platform ships Brigadier: it is never bundled. Not exported: Velocity has its own fork,
+    // so each platform module decides what its users compile against.
+    compileOnly(libs.brigadier)
+    testImplementation(libs.brigadier)
 }

@@ -112,6 +112,40 @@ Spigot doesn't expose the `CommandMap` in its API, so the module uses reflection
 command name once it's unregistered. If the field can't be accessed, unregistering still works
 through `Command#unregister`, but the name stays taken.
 
+### Command trees (Brigadier)
+
+Subcommands, typed arguments, choices, per-node permissions and filtered suggestions. The same
+helpers work on every platform; only the source type changes.
+
+```kotlin
+import cl.franciscosolis.simplecoreapi.modules.command.*
+import cl.franciscosolis.simplecoreapi.spigot.modules.command.*
+
+val home = command<CommandSender>("home") {
+    literal("set") {
+        argument("name", StringArgumentType.word()) {
+            suggest { listOf("base", "farm") }            // filtered by what was typed
+            runs { ctx -> set(ctx.source, StringArgumentType.getString(ctx, "name")) }
+        }
+    }
+    literal("limit") {
+        permission("homes.admin")                            // hidden without it
+        argument("amount", IntegerArgumentType.integer(1, 10)) { runs { limit(IntegerArgumentType.getInteger(it, "amount")) } }
+    }
+    literal("tp") {
+        playersArgument("target") { runs { ctx -> teleport(ctx.players("target")) } }
+    }
+    choice(listOf("list", "clear")) { option -> runs { run(option) } }
+}
+
+requireModule<CommandModule>().register(this, home, aliases = listOf("h"))
+```
+
+Spigot has no Brigadier registration: SimpleCoreAPI parses and completes the tree on the server, and
+answers a wrong input with the error and the usage. Selectors such as `@a` need the
+`minecraft.command.selector` permission. Your build needs `com.mojang:brigadier`, which comes with
+this artifact.
+
 ---
 
 ## ⏱ `TasksModule`
@@ -214,6 +248,28 @@ dialogs.form(this, player, "New home", listOf(FormField.Text("name", "Name"))) {
     createHome(player, values.text("name"))
 }
 ```
+
+---
+
+## 🔘 `ChatModule`
+
+A dialog that lives in the chat: a message with buttons that run your code when clicked.
+
+```kotlin
+requireModule<ChatModule>().send(
+    this, player, TextComponent("Delete your home?"),
+    listOf(
+        ChatButton(TextComponent("[Yes]")) { deleteHome(it) },
+        ChatButton(TextComponent("[No]")) { },
+    ),
+    timeout = 1.minutes,
+)
+```
+
+- Only the player who received the message can click it: one button, once, before `timeout` (five
+  minutes by default). A button can also carry a `hover` text.
+- Several messages can be waiting at once (the latest 50 per player).
+- Buttons stop working when the player leaves or your plugin is disabled.
 
 ---
 
