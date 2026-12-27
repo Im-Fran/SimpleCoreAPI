@@ -6,6 +6,7 @@ import cl.franciscosolis.simplecoreapi.paper.modules.hologram.HologramModule
 import net.kyori.adventure.text.Component
 import org.bukkit.Location
 import org.bukkit.Material
+import org.bukkit.World
 import org.bukkit.entity.Display
 import org.bukkit.entity.ItemDisplay
 import org.bukkit.entity.TextDisplay
@@ -18,6 +19,7 @@ import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.entity.PlayerMock
 import org.mockbukkit.mockbukkit.world.WorldMock
+import java.lang.reflect.Proxy
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -136,6 +138,7 @@ class HologramModuleTest {
         hologram.remove()
         hologram.text = Component.text("y")
         hologram.teleport(here)
+        hologram.teleport(Location(null, 0.0, 0.0, 0.0))
         hologram.show(player)
         hologram.visibleByDefault = false
         load()
@@ -173,6 +176,21 @@ class HologramModuleTest {
         load()
 
         assertTrue(player.canSee(textDisplay()))
+    }
+
+    @Test
+    fun `one that fails to spawn is not left behind`() {
+        var fail = true
+        val broken = Proxy.newProxyInstance(World::class.java.classLoader, arrayOf(World::class.java)) { _, method, args ->
+            check(!(fail && method.name == "spawn")) { "spawn refused" }
+            method.invoke(world, *(args ?: emptyArray()))
+        } as World
+
+        assertFailsWith<IllegalStateException> { module.text(plugin, Location(broken, 1.0, 5.0, 1.0), Component.text("x")) }
+        fail = false
+        load()
+
+        assertTrue(displays().isEmpty())
     }
 
     @Test

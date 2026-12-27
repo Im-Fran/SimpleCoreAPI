@@ -47,6 +47,7 @@ public sealed class Hologram(
         }
 
     public fun teleport(location: Location) {
+        if (isRemoved) return
         requireNotNull(location.world) { "The location has no world" }
         val sameWorld = location.world == position.world
         position = location.clone()

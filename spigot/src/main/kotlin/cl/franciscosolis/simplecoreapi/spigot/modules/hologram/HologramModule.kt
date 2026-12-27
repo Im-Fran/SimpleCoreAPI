@@ -53,8 +53,9 @@ public class HologramModule : Module {
     private fun <T : Hologram> add(location: Location, create: () -> T): T {
         requireNotNull(location.world) { "The location has no world" }
         val hologram = create()
-        holograms += hologram
+        // Spawning first: if it throws, the caller gets no handle, so none must stay registered.
         hologram.spawnIfLoaded()
+        holograms += hologram
         return hologram
     }
 

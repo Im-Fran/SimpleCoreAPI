@@ -156,7 +156,7 @@ public class Menu internal constructor(
     private fun matching(): List<MenuButton> = paged.filter { button ->
         val meta = button.item.itemMeta
         val texts = listOfNotNull(meta?.displayName) + meta?.lore.orEmpty()
-        matchesSearch(query, texts.mapNotNull(ChatColor::stripColor) + button.item.type.key.key)
+        matchesSearch(query, texts.mapNotNull(ChatColor::stripColor) + button.item.type.key.key.let { listOf(it, it.replace('_', ' ')) })
     }
 
     private fun ask(player: Player, title: String) {

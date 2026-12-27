@@ -158,7 +158,7 @@ public class Menu internal constructor(
         val meta = button.item.itemMeta
         val plain = PlainTextComponentSerializer.plainText()
         val texts = listOfNotNull(meta?.displayName()) + meta?.lore().orEmpty()
-        matchesSearch(query, texts.map(plain::serialize) + button.item.type.key.key)
+        matchesSearch(query, texts.map(plain::serialize) + button.item.type.key.key.let { listOf(it, it.replace('_', ' ')) })
     }
 
     private fun ask(player: Player, title: Component) {

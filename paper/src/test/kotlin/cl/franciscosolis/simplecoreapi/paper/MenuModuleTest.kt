@@ -303,6 +303,8 @@ class MenuModuleTest {
 
         menu.filter("legend")
         assertEquals(Material.PAPER, menu.inventory.getItem(0)?.type)
+        menu.filter("diamond sword")
+        assertEquals(Material.DIAMOND_SWORD, menu.inventory.getItem(0)?.type)
         menu.filter("diamond_sword")
         assertEquals(Material.DIAMOND_SWORD, menu.inventory.getItem(0)?.type)
         assertNull(menu.inventory.getItem(1))
