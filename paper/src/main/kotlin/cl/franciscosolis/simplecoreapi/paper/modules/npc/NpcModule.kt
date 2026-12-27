@@ -207,18 +207,26 @@ public class NpcModule internal constructor(private val factory: () -> NpcPlatfo
     }
 
     private fun show(npc: Npc, player: Player) {
-        if (npc.viewers.add(player)) platform.spawn(player, npc.state)
+        if (!npc.viewers.add(player)) return
+        platform.spawn(player, npc.state)
+        syncTeam(player, npc.name)
     }
 
     private fun hide(npc: Npc, player: Player) {
         if (!npc.viewers.remove(player)) return
         platform.despawn(player, npc.state)
-        if (!npc.state.nameVisible && npcs.values.none { it.hides(npc.name) && player in it.viewers }) {
-            platform.showName(player, npc.state)
-        }
+        syncTeam(player, npc.name)
     }
 
-    private fun Npc.hides(name: String): Boolean = !state.nameVisible && this.name == name
+    private fun syncTeam(player: Player, name: String) {
+        // The one being removed is already out of the viewers, or out of the registry.
+        val seen = npcs.values.filter { it.name == name && player in it.viewers }
+        if (seen.isEmpty()) {
+            platform.leaveTeam(player, name)
+        } else {
+            platform.joinTeam(player, name, seen.all { it.state.nameVisible })
+        }
+    }
 
     private fun npcsIn(chunk: Chunk): List<Npc> = npcs.values.filter {
         val at = it.state.location

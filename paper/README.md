@@ -324,7 +324,9 @@ Skin.of("Notch").thenAccept { skin -> }                      // off the main thr
 - A name has 1 to 16 characters; `nameVisible = false` hides it above the head. NPCs never show in
   the player list nor in `Bukkit.getOnlinePlayers()`.
 - Each player sees an NPC while its chunk is sent to them.
-- Walking is straight lines between points: no pathfinding, gravity or collisions.
+- Walking is straight lines between points: no pathfinding, gravity or collisions. NPCs do not push
+  players: each one is in a team that only exists on the client, so a scoreboard team that has the
+  same name as an entry is overridden for who sees the NPC.
 - NPCs are removed when their plugin is disabled or their world is unloaded. They are not saved.
 
 ---

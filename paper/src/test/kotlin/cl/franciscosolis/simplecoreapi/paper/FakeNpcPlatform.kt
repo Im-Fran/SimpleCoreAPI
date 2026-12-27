@@ -11,6 +11,7 @@ import org.bukkit.entity.Player
 internal class FakeNpcPlatform : NpcPlatform {
 
     val calls = mutableListOf<String>()
+    val teams = mutableListOf<String>()
     private val sent = mutableMapOf<Player, MutableSet<Pair<World, Long>>>()
     private var lastId = 1000
 
@@ -42,7 +43,13 @@ internal class FakeNpcPlatform : NpcPlatform {
 
     override fun spawn(player: Player, npc: NpcState) = record("spawn", player, npc)
     override fun despawn(player: Player, npc: NpcState) = record("despawn", player, npc)
-    override fun showName(player: Player, npc: NpcState) = record("showName", player, npc)
+    override fun joinTeam(player: Player, name: String, nameVisible: Boolean) {
+        teams += "join:${player.name}:$name:${if (nameVisible) "shown" else "hidden"}"
+    }
+
+    override fun leaveTeam(player: Player, name: String) {
+        teams += "leave:${player.name}:$name"
+    }
     override fun move(player: Player, npc: NpcState) = record("move", player, npc)
     override fun look(player: Player, npc: NpcState, yaw: Float, pitch: Float) = record("look", player, npc)
     override fun metadata(player: Player, npc: NpcState) = record("metadata", player, npc)

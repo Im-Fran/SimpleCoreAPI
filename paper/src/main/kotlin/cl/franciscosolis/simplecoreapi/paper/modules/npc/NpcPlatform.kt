@@ -23,8 +23,12 @@ internal interface NpcPlatform {
     fun spawn(player: Player, npc: NpcState)
     fun despawn(player: Player, npc: NpcState)
 
-    /** Lets the name of an NPC that hid it be shown again. */
-    fun showName(player: Player, npc: NpcState)
+    /**
+     * Puts everyone called [name] in a team that nobody collides with, on the client of [player], so
+     * that NPCs walking by do not push it. [nameVisible] shows the name above their heads.
+     */
+    fun joinTeam(player: Player, name: String, nameVisible: Boolean)
+    fun leaveTeam(player: Player, name: String)
 
     /** Sends the position and rotation of [NpcState.location]. */
     fun move(player: Player, npc: NpcState)

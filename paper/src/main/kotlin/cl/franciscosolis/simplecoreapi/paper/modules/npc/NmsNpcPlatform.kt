@@ -93,7 +93,6 @@ internal class NmsNpcPlatform : NpcPlatform {
                 info,
             ),
         )
-        if (!npc.nameVisible) player.send(ClientboundSetPlayerTeamPacket.createAddOrModifyPacket(hiddenNameTeam(npc), true))
         val at = npc.location
         player.send(
             ClientboundAddEntityPacket(
@@ -109,8 +108,12 @@ internal class NmsNpcPlatform : NpcPlatform {
         player.send(ClientboundPlayerInfoRemovePacket(listOf(npc.uuid)))
     }
 
-    override fun showName(player: Player, npc: NpcState) {
-        player.send(ClientboundSetPlayerTeamPacket.createRemovePacket(hiddenNameTeam(npc)))
+    override fun joinTeam(player: Player, name: String, nameVisible: Boolean) {
+        player.send(ClientboundSetPlayerTeamPacket.createAddOrModifyPacket(team(name, nameVisible), true))
+    }
+
+    override fun leaveTeam(player: Player, name: String) {
+        player.send(ClientboundSetPlayerTeamPacket.createRemovePacket(team(name, true)))
     }
 
     override fun move(player: Player, npc: NpcState) {
@@ -152,13 +155,14 @@ internal class NmsNpcPlatform : NpcPlatform {
     }
 
     /**
-     * A team that only exists on the client, to hide the name above the head. Teams list names, and a
-     * name is in one of them, so there is one per name.
+     * A team that only exists on the client. Teams list names, and a name is in one of them, so there
+     * is one per name.
      */
-    private fun hiddenNameTeam(npc: NpcState): PlayerTeam {
-        val team = PlayerTeam(Scoreboard(), "sc_npc_${npc.name}")
-        team.nameTagVisibility = Team.Visibility.NEVER
-        team.players.add(npc.name)
+    private fun team(name: String, nameVisible: Boolean): PlayerTeam {
+        val team = PlayerTeam(Scoreboard(), "sc_npc_$name")
+        team.collisionRule = Team.CollisionRule.NEVER
+        if (!nameVisible) team.nameTagVisibility = Team.Visibility.NEVER
+        team.players.add(name)
         return team
     }
 
