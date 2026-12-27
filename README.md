@@ -83,7 +83,7 @@ commands.registerCommand(this, "login", aliases = listOf("l"), permission = "sim
 | Build | Gradle 9.7.1 (multi-project, version catalog) |
 | Server | Paper API 26.3, Spigot-API 26.3-R0.1, BungeeCord API 26.1-R0.1, Velocity API 4.4.1 |
 | Serialization | snakeyaml 2.7 (relocated), gson (provided by the server) |
-| Database | HikariCP 7.1.0, MariaDB driver 3.5.11 (relocated) |
+| Database | HikariCP 7.1.0, MariaDB driver 4.0.0 (relocated) |
 | Tests | JUnit 6.1.3 + kotlin-test |
 | Packaging | Shadow 9.6.1 |
 | Publishing | Maven Central via `com.vanniktech.maven.publish` |
