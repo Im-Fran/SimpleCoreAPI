@@ -1,0 +1,9 @@
+{
+  "id": "simplecoreapi",
+  "name": "SimpleCoreAPI",
+  "version": "${version}",
+  "description": "Modular API for building Minecraft plugins in Kotlin",
+  "url": "https://github.com/Im-Fran/SimpleCoreAPI",
+  "authors": ["Im-Fran"],
+  "main": "cl.franciscosolis.simplecoreapi.velocity.VelocityBootstrap"
+}

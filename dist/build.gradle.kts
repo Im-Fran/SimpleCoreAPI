@@ -7,14 +7,16 @@ dependencies {
     implementation(project(":paper"))
     implementation(project(":spigot"))
     implementation(project(":bungee"))
+    implementation(project(":velocity"))
 }
 
-// A single jar serves all three platforms: Paper reads paper-plugin.yml and ignores
-// plugin.yml, Spigot reads plugin.yml and ignores paper-plugin.yml, BungeeCord reads bungee.yml.
+// A single jar serves all four platforms: Paper reads paper-plugin.yml and ignores
+// plugin.yml, Spigot reads plugin.yml and ignores paper-plugin.yml, BungeeCord reads bungee.yml,
+// Velocity reads velocity-plugin.json.
 tasks.processResources {
     val descriptors = mapOf("version" to project.version.toString())
     inputs.properties(descriptors)
-    filesMatching(listOf("paper-plugin.yml", "plugin.yml", "bungee.yml")) {
+    filesMatching(listOf("paper-plugin.yml", "plugin.yml", "bungee.yml", "velocity-plugin.json")) {
         expand(descriptors)
     }
 }
