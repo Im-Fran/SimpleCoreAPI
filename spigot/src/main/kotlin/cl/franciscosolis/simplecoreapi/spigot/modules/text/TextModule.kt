@@ -13,6 +13,10 @@ import org.bukkit.boss.BarStyle
 import org.bukkit.boss.BossBar
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
+import org.bukkit.event.EventHandler
+import org.bukkit.event.HandlerList
+import org.bukkit.event.Listener
+import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.plugin.Plugin
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
@@ -74,8 +78,8 @@ public class TextModule : Module {
     }
 
     /**
-     * Shows a boss bar to [player] until [TextBossBar.hide] is called or [plugin] is disabled.
-     * [progress] goes from 0 to 1.
+     * Shows a boss bar to [player] until [TextBossBar.hide] is called, [plugin] is disabled or
+     * the player leaves. [progress] goes from 0 to 1.
      */
     public fun bossBar(
         plugin: Plugin,
@@ -86,10 +90,9 @@ public class TextModule : Module {
         style: BarStyle = BarStyle.SOLID,
     ): TextBossBar {
         val native = Bukkit.createBossBar(text.toLegacyText(), color, style)
-        val bar = TextBossBar(plugin, native, text, bars::remove)
+        val bar = TextBossBar(plugin, player, native, text, bars::remove)
         bar.progress = progress
         native.addPlayer(player)
-        // ponytail: kept until hidden, even if the player leaves; hide on quit if that ever piles up.
         bars += bar
         return bar
     }
@@ -97,11 +100,25 @@ public class TextModule : Module {
     /** The boss bars [plugin] has on screen. */
     public fun bossBars(plugin: Plugin): List<TextBossBar> = bars.filter { it.owner === plugin }
 
+    private val quitListener = object : Listener {
+        @EventHandler
+        fun onQuit(event: PlayerQuitEvent) {
+            bars.filter { it.player == event.player }.forEach(TextBossBar::hide)
+        }
+    }
+
+    override fun onEnable() {
+        // By name, so it is the bootstrap on a server and any stand-in on a mocked one.
+        val self = checkNotNull(Bukkit.getPluginManager().getPlugin("SimpleCoreAPI"))
+        Bukkit.getPluginManager().registerEvents(quitListener, self)
+    }
+
     override fun onOwnerDisable(owner: Any) {
         bars.filter { it.owner === owner }.forEach(TextBossBar::hide)
     }
 
     override fun onDisable() {
+        HandlerList.unregisterAll(quitListener)
         bars.toList().forEach(TextBossBar::hide)
     }
 
@@ -114,6 +131,7 @@ public class TextModule : Module {
 /** A boss bar created by [TextModule.bossBar]. */
 public class TextBossBar internal constructor(
     internal val owner: Plugin,
+    internal val player: Player,
     private val native: BossBar,
     text: BaseComponent,
     private val onHide: (TextBossBar) -> Unit,

@@ -5,6 +5,7 @@ import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.modules.translations.TranslationsModule
 import cl.franciscosolis.simplecoreapi.paper.modules.text.TextModule
 import cl.franciscosolis.simplecoreapi.paper.modules.translations.open
+import net.kyori.adventure.audience.Audience
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.plugin.Plugin
@@ -71,6 +72,23 @@ class TextModuleTest {
         assertLiteral("Hola $evil, {playerName}", text.translate(translations, player, "hi", values))
         assertLiteral("Hi $evil, {playerName}", text.translate(translations, server.consoleSender, "hi", values))
         assertTrue(first.dataFolder.resolve("lang/es.yml").isFile)
+    }
+
+    @Test
+    fun `a player's boss bars are removed when they leave`() {
+        val text = requireModule<TextModule>()
+        val leaving = server.addPlayer()
+        val staying = server.addPlayer()
+        val gone = text.bossBar(first, leaving, Component.text("one"))
+        val kept = text.bossBar(first, staying, Component.text("two"))
+        val everyone = text.bossBar(first, Audience.audience(leaving, staying), Component.text("all"))
+
+        leaving.disconnect()
+
+        assertEquals(listOf(kept, everyone).toSet(), text.bossBars(first).toSet())
+        gone.hide()
+        assertEquals(2, text.bossBars(first).size)
+        assertEquals(2, staying.bossBars.size)
     }
 
     @Test

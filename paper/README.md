@@ -214,7 +214,8 @@ bar.hide()
   `translate` hands to MiniMessage for you. `{name}` is not replaced inside tag arguments such as
   `<click:run_command:...>`.
 - `translations.locale(viewer)` is the client language, or the default one.
-- Boss bars stay until `hide()` or until their plugin is disabled.
+- Boss bars stay until `hide()` or until their plugin is disabled. A bar shown to one player is also
+  removed when they leave; one shown to a composite audience, such as the whole server, is not.
 
 ---
 

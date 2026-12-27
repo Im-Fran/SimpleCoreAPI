@@ -165,7 +165,7 @@ bar.hide()
   as placeholders, never concatenate them into the text.
 - URLs are shown as text, not turned into links.
 - `translations.locale(sender)` is the client language, or the default one.
-- Boss bars stay until `hide()` or until their plugin is disabled. Call the module from the main\n  thread.
+- Boss bars stay until `hide()`, until their plugin is disabled or until the player leaves. Call the module from the main\n  thread.
 
 ---
 

@@ -159,7 +159,9 @@ bar.hide()
   `translate` hands to MiniMessage for you. `{name}` is not replaced inside tag arguments such as
   `<click:run_command:...>`.
 - `translations.locale(source)` is the client language, or the default one.
-- Boss bars stay until `hide()` or until the proxy shuts down (it has no plugin disable event).
+- Boss bars stay until `hide()` or until the proxy shuts down (it has no plugin disable event). A bar
+  shown to one player is also removed when they disconnect; one shown to a composite audience, such
+  as the whole proxy, is not.
 
 ---
 

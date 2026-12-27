@@ -4,7 +4,12 @@ import cl.franciscosolis.simplecoreapi.paper.modules.translations.locale
 import cl.franciscosolis.simplecoreapi.module.Module
 import cl.franciscosolis.simplecoreapi.modules.translations.Translations
 import cl.franciscosolis.simplecoreapi.modules.translations.replacePlaceholders
+import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
+import org.bukkit.event.EventHandler
+import org.bukkit.event.HandlerList
+import org.bukkit.event.Listener
+import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.plugin.Plugin
 import net.kyori.adventure.audience.Audience
 import net.kyori.adventure.bossbar.BossBar
@@ -88,7 +93,8 @@ public class TextModule : Module {
 
     /**
      * Shows a boss bar to [audience] until [TextBossBar.hide] is called or [plugin] is disabled.
-     * [progress] goes from 0 to 1.
+     * When [audience] is a player, it is also removed as soon as they leave; the bar of a composite
+     * audience, such as the whole server, stays. [progress] goes from 0 to 1.
      */
     public fun bossBar(
         plugin: Plugin,
@@ -99,7 +105,6 @@ public class TextModule : Module {
         overlay: BossBar.Overlay = BossBar.Overlay.PROGRESS,
     ): TextBossBar {
         val bar = TextBossBar(plugin, audience, BossBar.bossBar(text, progress, color, overlay), bars::remove)
-        // ponytail: kept until hidden, even if the viewer leaves; hide on quit if that ever piles up.
         bars += bar
         audience.showBossBar(bar.native)
         return bar
@@ -108,11 +113,25 @@ public class TextModule : Module {
     /** The boss bars [plugin] has on screen. */
     public fun bossBars(plugin: Plugin): List<TextBossBar> = bars.filter { it.owner === plugin }
 
+    private val quitListener = object : Listener {
+        @EventHandler
+        fun onQuit(event: PlayerQuitEvent) {
+            bars.filter { it.audience == event.player }.forEach(TextBossBar::hide)
+        }
+    }
+
+    override fun onEnable() {
+        // By name, so it is the bootstrap on a server and any stand-in on a mocked one.
+        val self = checkNotNull(Bukkit.getPluginManager().getPlugin("SimpleCoreAPI"))
+        Bukkit.getPluginManager().registerEvents(quitListener, self)
+    }
+
     override fun onOwnerDisable(owner: Any) {
         bars.filter { it.owner === owner }.forEach(TextBossBar::hide)
     }
 
     override fun onDisable() {
+        HandlerList.unregisterAll(quitListener)
         bars.toList().forEach(TextBossBar::hide)
     }
 
@@ -126,7 +145,7 @@ public class TextModule : Module {
 /** A boss bar created by [TextModule.bossBar]. */
 public class TextBossBar internal constructor(
     internal val owner: Plugin,
-    private val audience: Audience,
+    internal val audience: Audience,
     internal val native: BossBar,
     private val onHide: (TextBossBar) -> Unit,
 ) {

@@ -1,10 +1,13 @@
 package cl.franciscosolis.simplecoreapi.velocity.modules.text
 
+import cl.franciscosolis.simplecoreapi.velocity.VelocityBootstrap
 import cl.franciscosolis.simplecoreapi.velocity.modules.translations.locale
 import cl.franciscosolis.simplecoreapi.module.Module
 import cl.franciscosolis.simplecoreapi.modules.translations.Translations
 import cl.franciscosolis.simplecoreapi.modules.translations.replacePlaceholders
 import com.velocitypowered.api.command.CommandSource
+import com.velocitypowered.api.event.EventHandler
+import com.velocitypowered.api.event.connection.DisconnectEvent
 import net.kyori.adventure.audience.Audience
 import net.kyori.adventure.bossbar.BossBar
 import net.kyori.adventure.text.Component
@@ -87,7 +90,8 @@ public class TextModule : Module {
 
     /**
      * Shows a boss bar to [audience] until [TextBossBar.hide] is called or [plugin] is disabled.
-     * [progress] goes from 0 to 1.
+     * When [audience] is a player, it is also removed as soon as they disconnect; the bar of a composite
+     * audience, such as the whole proxy, stays. [progress] goes from 0 to 1.
      */
     public fun bossBar(
         plugin: Any,
@@ -98,7 +102,6 @@ public class TextModule : Module {
         overlay: BossBar.Overlay = BossBar.Overlay.PROGRESS,
     ): TextBossBar {
         val bar = TextBossBar(plugin, audience, BossBar.bossBar(text, progress, color, overlay), bars::remove)
-        // ponytail: kept until hidden, even if the viewer leaves; hide on quit if that ever piles up.
         bars += bar
         audience.showBossBar(bar.native)
         return bar
@@ -107,11 +110,22 @@ public class TextModule : Module {
     /** The boss bars [plugin] has on screen. */
     public fun bossBars(plugin: Any): List<TextBossBar> = bars.filter { it.owner === plugin }
 
+    private val quitHandler = EventHandler<DisconnectEvent> { event ->
+        bars.filter { it.audience == event.player }.forEach(TextBossBar::hide)
+    }
+
+    override fun onEnable() {
+        val self = VelocityBootstrap.instance
+        self.server.eventManager.register(self, DisconnectEvent::class.java, quitHandler)
+    }
+
     override fun onOwnerDisable(owner: Any) {
         bars.filter { it.owner === owner }.forEach(TextBossBar::hide)
     }
 
     override fun onDisable() {
+        val self = VelocityBootstrap.instance
+        self.server.eventManager.unregister(self, quitHandler)
         bars.toList().forEach(TextBossBar::hide)
     }
 
@@ -125,7 +139,7 @@ public class TextModule : Module {
 /** A boss bar created by [TextModule.bossBar]. */
 public class TextBossBar internal constructor(
     internal val owner: Any,
-    private val audience: Audience,
+    internal val audience: Audience,
     internal val native: BossBar,
     private val onHide: (TextBossBar) -> Unit,
 ) {
