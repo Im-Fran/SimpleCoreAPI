@@ -411,6 +411,20 @@ placeholders.register(this, "myplugin") { player, params -> if (params == "coins
 val rank = placeholders.set(player, "%vault_rank%")
 ```
 
+### `HologramModule` — Paper and Spigot
+
+Floating texts and items made of display entities, which face the viewer. They are not saved in the
+world: they come back when their chunk loads and are removed when their plugin is disabled.
+
+```kotlin
+val holograms = requireModule<HologramModule>()
+val sign = holograms.text(this, location, Component.text("Shop")) // on Spigot the text is a String
+holograms.item(this, location.add(0.0, 0.5, 0.0), ItemStack(Material.EMERALD))
+
+sign.visibleByDefault = false
+sign.show(player) // until they leave
+```
+
 ### `NpcModule` — Paper
 
 Fake players made of packets, which clients and mods such as WAILA take for real ones. They have a
