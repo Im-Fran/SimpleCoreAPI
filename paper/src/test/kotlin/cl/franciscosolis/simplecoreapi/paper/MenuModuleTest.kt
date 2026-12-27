@@ -244,4 +244,76 @@ class MenuModuleTest {
         assertEquals(true, meta.enchantmentGlintOverride)
         assertFailsWith<IllegalArgumentException> { item(Material.AIR) }
     }
+
+    private fun searchable(): Menu {
+        val menu = open()
+        menu.paginate(numbered(), item(Material.ARROW), item(Material.ARROW))
+        menu.search(22, item(Material.COMPASS), Component.text("Search"))
+        return menu
+    }
+
+    private fun numbered() = List(40) { MenuButton(item(Material.PAPER) { name(Component.text("item $it")) }) }
+
+    private fun Menu.named(slot: Int): String? = inventory.getItem(slot)?.itemMeta?.displayName()
+        ?.let { net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(it) }
+
+    @Test
+    fun `filtering shows the matches from the first page`() {
+        val menu = searchable()
+        menu.page = 2
+
+        menu.filter("ITEM 3")
+
+        assertEquals(0, menu.page)
+        assertEquals(1, menu.pageCount)
+        assertEquals("item 3", menu.named(0))
+        assertEquals("item 30", menu.named(1))
+    }
+
+    @Test
+    fun `no matches leaves an empty page with the search button, and a blank query restores`() {
+        val menu = searchable()
+
+        menu.filter("nothing")
+        assertEquals(1, menu.pageCount)
+        assertNull(menu.inventory.getItem(0))
+        assertEquals(Material.COMPASS, menu.inventory.getItem(22)?.type)
+
+        menu.filter("")
+        assertEquals(3, menu.pageCount)
+    }
+
+    @Test
+    fun `the filter survives paginating again`() {
+        val menu = searchable()
+        menu.filter("item 3")
+
+        menu.paginate(numbered(), item(Material.ARROW), item(Material.ARROW))
+
+        assertEquals(1, menu.pageCount)
+        assertEquals("item 30", menu.named(1))
+    }
+
+    @Test
+    fun `it also matches the lore and the material`() {
+        val menu = open()
+        val lored = item(Material.PAPER) { lore(Component.text("Legendary")) }
+        val sword = item(Material.DIAMOND_SWORD)
+        menu.paginate(listOf(MenuButton(lored), MenuButton(sword)), item(Material.ARROW), item(Material.ARROW))
+
+        menu.filter("legend")
+        assertEquals(Material.PAPER, menu.inventory.getItem(0)?.type)
+        menu.filter("diamond_sword")
+        assertEquals(Material.DIAMOND_SWORD, menu.inventory.getItem(0)?.type)
+        assertNull(menu.inventory.getItem(1))
+    }
+
+    @Test
+    fun `the search button cannot take the place of a page button`() {
+        val menu = open()
+
+        listOf(menu.size - 9, menu.size - 1).forEach {
+            assertFailsWith<IllegalArgumentException> { menu.search(it, item(Material.COMPASS), Component.text("S")) }
+        }
+    }
 }

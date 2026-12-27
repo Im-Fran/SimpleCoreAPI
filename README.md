@@ -394,6 +394,12 @@ item(Material.PLAYER_HEAD) { texture("https://textures.minecraft.net/texture/...
 
 On Paper, `skin(Skin)` also takes what `Skin.of("Notch")` returns.
 
+A paginated menu can be searched by item name, lore or material:
+
+```kotlin
+menu.search(49, item(Material.COMPASS), Component.text("Search")) // on Spigot the title is a String
+```
+
 ### `NpcModule` — Paper
 
 Fake players made of packets, which clients and mods such as WAILA take for real ones. They have a

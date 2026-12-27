@@ -1,7 +1,12 @@
 package cl.franciscosolis.simplecoreapi.paper.modules.menu
 
+import cl.franciscosolis.simplecoreapi.module.requireModule
+import cl.franciscosolis.simplecoreapi.modules.dialog.FormField
+import cl.franciscosolis.simplecoreapi.modules.menu.matchesSearch
+import cl.franciscosolis.simplecoreapi.paper.modules.dialog.DialogModule
 import cl.franciscosolis.simplecoreapi.paper.hostPlugin
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
@@ -40,6 +45,10 @@ public class Menu internal constructor(
 
     private val buttons = HashMap<Int, MenuButton>()
     private var paged: List<MenuButton> = emptyList()
+
+    /** The buttons of [paged] that match [query]. */
+    private var visible: List<MenuButton> = emptyList()
+    private var query = ""
     private var previous: MenuButton? = null
     private var next: MenuButton? = null
 
@@ -66,7 +75,7 @@ public class Menu internal constructor(
 
     /** Number of pages, at least 1. */
     public val pageCount: Int
-        get() = if (paged.isEmpty()) 1 else (paged.size - 1) / (size - 9) + 1
+        get() = if (visible.isEmpty()) 1 else (visible.size - 1) / (size - 9) + 1
 
     public operator fun set(slot: Int, button: MenuButton) {
         checkSlot(slot)
@@ -94,7 +103,28 @@ public class Menu internal constructor(
         paged = buttons.toList()
         previous = MenuButton(previousItem) { page-- }
         next = MenuButton(nextItem) { page++ }
+        visible = matching()
         page = page
+    }
+
+    /**
+     * A button that asks for a text and leaves in the list given to [paginate] only the buttons
+     * whose item name, lore or material id contain it. An empty text shows all of them again.
+     *
+     * Like the page, the filter is shared by every viewer. Cancelling the question leaves the menu
+     * closed. It cannot take a slot of the page buttons.
+     */
+    public fun search(slot: Int, item: ItemStack, title: Component) {
+        check(rows > 1) { "Search needs pagination, which needs at least 2 rows" }
+        require(slot != size - 9 && slot != size - 1) { "Slot $slot belongs to a page button" }
+        set(slot, item) { click -> ask(click.player, title) }
+    }
+
+    /** Applies the search for [text] and goes back to the first page. */
+    internal fun filter(text: String) {
+        query = text
+        visible = matching()
+        page = 0
     }
 
     /** Draws every slot again. Only needed after mutating an [ItemStack] already given to the menu. */
@@ -114,13 +144,33 @@ public class Menu internal constructor(
 
     internal fun buttonAt(slot: Int): MenuButton? {
         buttons[slot]?.let { return it }
-        if (paged.isEmpty()) return null
+        if (paged.isEmpty()) return null // paginate was never called
         val perPage = size - 9
         return when {
-            slot < perPage -> paged.getOrNull(page * perPage + slot)
+            slot < perPage -> visible.getOrNull(page * perPage + slot)
             slot == perPage && page > 0 -> previous
             slot == size - 1 && page < pageCount - 1 -> next
             else -> null
+        }
+    }
+
+    private fun matching(): List<MenuButton> = paged.filter { button ->
+        val meta = button.item.itemMeta
+        val plain = PlainTextComponentSerializer.plainText()
+        val texts = listOfNotNull(meta?.displayName()) + meta?.lore().orEmpty()
+        matchesSearch(query, texts.map(plain::serialize) + button.item.type.key.key)
+    }
+
+    private fun ask(player: Player, title: Component) {
+        onNextTick(player) {
+            if (!plugin.isEnabled) return@onNextTick
+            // The dialog would be closed by the inventory, not the other way around.
+            player.closeInventory()
+            val field = FormField.Text("query", title, query, MAX_QUERY)
+            requireModule<DialogModule>().form(plugin, player, title, listOf(field)) {
+                filter(it.text("query"))
+                open(player)
+            }
         }
     }
 
@@ -134,5 +184,9 @@ public class Menu internal constructor(
 
     private fun onNextTick(player: Player, action: () -> Unit) {
         player.scheduler.run(hostPlugin(), { action() }, null)
+    }
+
+    private companion object {
+        const val MAX_QUERY = 64
     }
 }
