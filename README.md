@@ -65,6 +65,7 @@ commands.registerCommand(this, "login", aliases = listOf("l"), permission = "sim
   plus messages, titles, action bars and boss bars that never interpret what a player typed.
 - **`MenuModule` and `DialogModule`** — Inventory menus safe against item duplication and native
   client dialogs with validated answers, on Paper and Spigot.
+- **`NpcModule`** — Lobby NPCs that clients take for real players, on Paper.
 - **`DatabaseModule`, `MessagingModule` and `UpdateModule`** — Pooled SQL, messages between servers
   and proxy, and update checks.
 - **Ownership** — Commands, tasks and files belong to the plugin that asks for them, and are released when
@@ -385,6 +386,11 @@ interpreted, so they can safely come from players. BungeeCord has no boss bars.
 
 An `item { }` builder, inventory menus with buttons and pagination, and native client notices,
 confirmations and forms.
+
+### `NpcModule` — Paper
+
+Fake players made of packets, which clients and mods such as WAILA take for real ones. They have a
+skin, answer clicks, look at who is near and walk routes. See [`paper`](paper).
 
 ### Data and network
 

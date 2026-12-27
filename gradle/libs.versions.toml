@@ -2,6 +2,7 @@
 kotlin = "2.5.0"
 shadow = "9.6.1"
 mavenPublish = "0.37.0"
+paperweight = "2.0.0-beta.24"
 paper = "26.3.build.278-stable"
 spigot = "26.4.1-R0.1-SNAPSHOT"
 bungee = "26.1-R0.1-SNAPSHOT"
@@ -33,6 +34,7 @@ junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher
 mockbukkit = { module = "org.mockbukkit.mockbukkit:mockbukkit-v26.3", version.ref = "mockbukkit" }
 
 [plugins]
+paperweight = { id = "io.papermc.paperweight.userdev", version.ref = "paperweight" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 detekt = { id = "dev.detekt", version.ref = "detekt" }
 shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }

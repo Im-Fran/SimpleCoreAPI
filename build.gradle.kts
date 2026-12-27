@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.detekt) apply false
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.shadow) apply false
+    alias(libs.plugins.paperweight) apply false
     alias(libs.plugins.maven.publish) apply false
 }
 
