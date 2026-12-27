@@ -9,7 +9,7 @@ velocity = "4.4.1"
 snakeyaml = "2.7"
 gson = "2.14.0"
 hikari = "7.1.0"
-mariadb = "3.5.11"
+mariadb = "4.0.0"
 sqlite = "3.55.0.0"
 # The oldest one among the platforms (BungeeCord), so nothing newer gets used by accident.
 brigadier = "1.2.9"
