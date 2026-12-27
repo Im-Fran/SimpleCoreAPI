@@ -20,4 +20,10 @@ public interface Module {
 
     /** Runs when SimpleCoreAPI shuts down, in reverse load order. */
     public fun onDisable() {}
+
+    /**
+     * Releases whatever [owner] registered in this module. Runs when [owner] is disabled,
+     * typically a plugin instance, while the module itself stays loaded.
+     */
+    public fun onOwnerDisable(owner: Any) {}
 }
