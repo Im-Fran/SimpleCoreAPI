@@ -6,7 +6,8 @@ import java.net.URI
 import java.net.URL
 import java.util.Base64
 
-private val TEXTURE_URL = Regex("https?://textures\\.minecraft\\.net/texture/([0-9A-Za-z]+)")
+// Real ids are hashes of 64 characters: a longer profile would disconnect whoever receives it.
+private val TEXTURE_URL = Regex("https?://textures\\.minecraft\\.net/texture/([0-9A-Za-z]{1,64})")
 
 /**
  * The URL of a skin, always `https`, from either the URL itself or the Base64 value of a `textures`

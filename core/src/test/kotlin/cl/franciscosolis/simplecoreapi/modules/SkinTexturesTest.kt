@@ -28,6 +28,7 @@ class SkinTexturesTest {
             "https://textures.minecraft.net.evil.com/texture/abc123",
             "https://textures.minecraft.net@evil.com/texture/abc123",
             "https://textures.minecraft.net/other",
+            "https://textures.minecraft.net/texture/" + "a".repeat(65),
             base64("""{"textures":{}}"""),
             base64("[]"),
             base64("""{"textures":{"SKIN":{"url":{}}}}"""),
