@@ -19,11 +19,18 @@ import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.event.world.WorldUnloadEvent
 import org.bukkit.inventory.EquipmentSlot
 import org.bukkit.plugin.Plugin
+import org.bukkit.scheduler.BukkitTask
+import org.bukkit.util.Vector
 import java.util.UUID
 import java.util.logging.Level
 
 /** Farther than any reach, to drop clicks a modified client makes up. */
 private const val MAX_CLICK_DISTANCE = 6.0
+
+private const val LOOK_DISTANCE = 8.0
+private const val LOOK_EVERY_TICKS = 2
+private const val EYE_HEIGHT = 1.62
+private const val SNEAKING_EYE_HEIGHT = 1.27
 
 /**
  * Lobby NPCs: fake players that clients, and their mods, take for real ones.
@@ -49,6 +56,10 @@ public class NpcModule internal constructor(private val factory: () -> NpcPlatfo
 
     /** The tick of the last click of each player. */
     private val lastClicks = mutableMapOf<Player, Int>()
+
+    /** Only while some NPC walks or looks. */
+    private var task: BukkitTask? = null
+    private var ticks = 0
 
     override fun onEnable() {
         // A wrong server version shows up as anything, including a missing class.
@@ -89,6 +100,7 @@ public class NpcModule internal constructor(private val factory: () -> NpcPlatfo
     internal fun teleport(npc: Npc, location: Location) {
         if (npc.isRemoved) return
         requireNotNull(location.world) { "The location of an NPC needs a world" }
+        npc.stop()
         relocate(npc, location.clone())
     }
 
@@ -99,12 +111,72 @@ public class NpcModule internal constructor(private val factory: () -> NpcPlatfo
         npc.viewers.toList().forEach { hide(npc, it) }
     }
 
+    internal fun walk(npc: Npc, points: List<Location>, speed: Double, loop: Boolean) {
+        if (npc.isRemoved) return
+        val at = npc.state.location
+        require(points.all { it.world == at.world }) { "A route stays in the world of the NPC" }
+        npc.route = Route(at.toVector(), points.map { it.toVector() }, speed, loop, at.yaw)
+        startTicking(npc)
+    }
+
+    internal fun metadata(npc: Npc) {
+        npc.viewers.forEach { platform.metadata(it, npc.state) }
+    }
+
+    internal fun swing(npc: Npc) {
+        npc.viewers.forEach { platform.swing(it, npc.state) }
+    }
+
+    internal fun startTicking(npc: Npc) {
+        if (npc.isRemoved || task != null) return
+        task = Bukkit.getScheduler().runTaskTimer(hostPlugin(), Runnable { tick() }, 1L, 1L)
+    }
+
+    private fun tick() {
+        ticks++
+        npcs.values.toList().forEach { npc ->
+            val route = npc.route
+            if (route != null) {
+                step(npc, route)
+            } else if (npc.lookAtViewers && ticks % LOOK_EVERY_TICKS == 0) {
+                look(npc)
+            }
+        }
+        if (npcs.values.none { it.route != null || it.lookAtViewers }) stopTicking()
+    }
+
+    private fun step(npc: Npc, route: Route) {
+        val next = route.next()
+        if (next == null) {
+            npc.route = null
+            return
+        }
+        val at = next.position
+        relocate(npc, Location(npc.state.location.world, at.x, at.y, at.z, next.yaw, 0f))
+    }
+
+    private fun look(npc: Npc) {
+        val at = npc.state.location
+        val eyes = Vector(at.x, at.y + if (npc.state.sneaking) SNEAKING_EYE_HEIGHT else EYE_HEIGHT, at.z)
+        npc.viewers.forEach { player ->
+            if (player.world != at.world || player.location.distanceSquared(at) >= LOOK_DISTANCE * LOOK_DISTANCE) return@forEach
+            val (yaw, pitch) = facing(eyes, player.eyeLocation.toVector())
+            platform.look(player, npc.state, yaw, pitch)
+        }
+    }
+
+    private fun stopTicking() {
+        task?.cancel()
+        task = null
+    }
+
     override fun onOwnerDisable(owner: Any) {
         npcs.values.filter { it.owner === owner }.forEach(::remove)
     }
 
     override fun onDisable() {
         npcs.values.toList().forEach(::remove)
+        stopTicking()
         HandlerList.unregisterAll(listener)
     }
 

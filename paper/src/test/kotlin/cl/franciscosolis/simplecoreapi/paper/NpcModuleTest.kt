@@ -299,4 +299,141 @@ class NpcModuleTest {
 
         assertEquals("boom", records.single().thrown.message)
     }
+
+    private fun moduleTasks() = server.scheduler.pendingTasks.size
+
+    @Test
+    fun `walking moves it every tick until it arrives`() {
+        val npc = visible()
+
+        npc.walk(listOf(here(2.5)), speed = 20.0)
+        server.scheduler.performTicks(5)
+
+        assertEquals(List(2) { "move:$name:Guide" }, platform.take())
+        assertEquals(2.5, npc.location.x, 1e-6)
+        assertEquals(-90f, npc.location.yaw, 1e-3f)
+    }
+
+    @Test
+    fun `stop and teleport cancel the route`() {
+        val npc = visible()
+        npc.walk(listOf(here(10.5)), speed = 20.0)
+        tick()
+        npc.stop()
+        tick()
+        assertEquals(1.5, npc.location.x, 1e-6)
+
+        npc.walk(listOf(here(10.5)), speed = 20.0)
+        npc.teleport(here(3.5))
+        tick()
+
+        assertEquals(3.5, npc.location.x, 1e-6)
+    }
+
+    @Test
+    fun `invalid routes are rejected`() {
+        val npc = visible()
+        val elsewhere = server.addSimpleWorld("other")
+
+        assertFailsWith<IllegalArgumentException> { npc.walk(emptyList()) }
+        assertFailsWith<IllegalArgumentException> { npc.walk(listOf(Location(elsewhere, 0.0, 64.0, 0.0))) }
+        assertFailsWith<IllegalArgumentException> { npc.walk(listOf(here(2.5)), speed = 0.0) }
+    }
+
+    @Test
+    fun `crossing chunks follows what each player has been sent`() {
+        val npc = npc(location = here(15.5))
+        platform.send(player, here(15.5))
+        load(here(15.5))
+        platform.take()
+
+        npc.walk(listOf(here(16.5)), speed = 20.0)
+        tick()
+        assertEquals(listOf("despawn:$name:Guide"), platform.take())
+
+        platform.send(player, here(16.5))
+        npc.walk(listOf(here(17.5)), speed = 20.0)
+        tick()
+
+        assertEquals(listOf("spawn:$name:Guide"), platform.take())
+    }
+
+    @Test
+    fun `it looks at viewers nearby every other tick, not while walking`() {
+        val npc = visible()
+        npc.lookAtViewers = true
+
+        server.scheduler.performTicks(4)
+        assertEquals(List(2) { "look:$name:Guide" }, platform.take())
+
+        player.teleport(here(9.0))
+        server.scheduler.performTicks(4)
+        assertEquals(emptyList(), platform.take())
+
+        player.teleport(here())
+        npc.walk(listOf(here(6.5)), speed = 20.0)
+        server.scheduler.performTicks(4)
+        assertEquals(List(4) { "move:$name:Guide" }, platform.take())
+    }
+
+    @Test
+    fun `who leaves halfway gets nothing else`() {
+        val npc = visible()
+        npc.walk(listOf(here(10.5)), speed = 20.0)
+        tick()
+        platform.take()
+
+        player.disconnect()
+        server.scheduler.performTicks(3)
+
+        assertEquals(emptyList(), platform.take())
+    }
+
+    @Test
+    fun `a late viewer gets the current position and pose`() {
+        val npc = npc()
+        npc.sneaking = true
+        npc.walk(listOf(here(2.5)), speed = 20.0)
+        server.scheduler.performTicks(2)
+
+        platform.send(player, here())
+        load()
+
+        val state = platform.lastState!!
+        assertEquals(2.5, state.location.x, 1e-6)
+        assertEquals(-90f, state.location.yaw, 1e-3f)
+        assertTrue(state.sneaking)
+    }
+
+    @Test
+    fun `sneaking and swinging reach viewers only`() {
+        val npc = visible()
+        server.addPlayer()
+
+        npc.sneaking = true
+        npc.sneaking = true
+        npc.swing()
+        npc.remove()
+        npc.sneaking = false
+        npc.swing()
+
+        assertEquals(listOf("metadata:$name:Guide", "swing:$name:Guide", "despawn:$name:Guide"), platform.take())
+    }
+
+    @Test
+    fun `no task is left when nothing moves or looks`() {
+        val npc = visible()
+        assertEquals(0, moduleTasks())
+
+        npc.walk(listOf(here(1.5)), speed = 20.0)
+        assertEquals(1, moduleTasks())
+        server.scheduler.performTicks(3)
+        assertEquals(0, moduleTasks())
+
+        npc.lookAtViewers = true
+        npc.remove()
+        tick()
+
+        assertEquals(0, moduleTasks())
+    }
 }

@@ -37,7 +37,42 @@ public class Npc internal constructor(
         clickAction = action
     }
 
-    /** Puts it somewhere else, in any world. */
+    internal var route: Route? = null
+
+    /** Turns its head, on each viewer's client, to that viewer when nearby. It does not while walking. */
+    public var lookAtViewers: Boolean = false
+        set(value) {
+            field = value
+            if (value) module.startTicking(this)
+        }
+
+    public var sneaking: Boolean
+        get() = state.sneaking
+        set(value) {
+            if (isRemoved || value == state.sneaking) return
+            state.sneaking = value
+            module.metadata(this)
+        }
+
+    /**
+     * Walks in straight lines from where it is through [points], at [speed] blocks per second. With
+     * [loop] it goes from the last point back to the first one. There is no pathfinding.
+     */
+    public fun walk(points: List<Location>, speed: Double = 4.3, loop: Boolean = false) {
+        module.walk(this, points, speed, loop)
+    }
+
+    /** Stops walking where it is. */
+    public fun stop() {
+        route = null
+    }
+
+    /** Swings its main arm once. */
+    public fun swing() {
+        module.swing(this)
+    }
+
+    /** Puts it somewhere else, in any world, and stops walking. */
     public fun teleport(location: Location) {
         module.teleport(this, location)
     }
