@@ -24,6 +24,9 @@ public interface Module {
     /**
      * Releases whatever [owner] registered in this module. Runs when [owner] is disabled,
      * typically a plugin instance, while the module itself stays loaded.
+     *
+     * On Paper and Spigot this happens **before** the plugin's own `onDisable`, so do not discard
+     * here anything the plugin may still need to save its data.
      */
     public fun onOwnerDisable(owner: Any) {}
 }

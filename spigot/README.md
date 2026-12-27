@@ -48,7 +48,7 @@ depend: [ SimpleCoreAPI ]
 | Phase | What it does |
 |---|---|
 | `onEnable` | `SimpleCoreAPI.init(Platform.SPIGOT, logger, dataFolder)` and listens to `PluginDisableEvent` |
-| Another plugin disables | `ModuleManager.releaseOwner(plugin)`, and `FilesModule` forgets its folder |
+| Another plugin disables | `ModuleManager.releaseOwner(plugin)` |
 | `onDisable` | `ModuleManager.disableAll()`, then `SimpleCoreAPI.reset()` |
 
 It loads no modules: each one is created the first time a plugin requests it.

@@ -49,17 +49,6 @@ class FilesModuleTest {
     }
 
     @Test
-    fun `forget drops only the files under that folder`() {
-        val gone = files.yaml(File(folder, "Foo"), "config.yml")
-        val kept = files.yaml(File(folder, "FooBar"), "config.yml")
-
-        files.forget(File(folder, "Foo"))
-
-        assertNotSame(gone, files.yaml(File(folder, "Foo"), "config.yml"))
-        assertSame(kept, files.yaml(File(folder, "FooBar"), "config.yml"))
-    }
-
-    @Test
     fun `a failed serialization leaves the original file and no temporary file`() {
         val json = JsonFile(File(folder, "data.json"))
         json["a"] = 1

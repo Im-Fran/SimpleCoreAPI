@@ -5,6 +5,7 @@ import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.modules.files.FilesModule
 import cl.franciscosolis.simplecoreapi.paper.modules.command.CommandModule
 import cl.franciscosolis.simplecoreapi.paper.modules.files.yaml
+import org.bukkit.event.server.PluginDisableEvent
 import org.bukkit.plugin.Plugin
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
@@ -96,16 +97,13 @@ class OwnershipTest {
     }
 
     @Test
-    fun `disabling a plugin forgets its files without loading FilesModule`() {
-        server.pluginManager.disablePlugin(second)
-        assertEquals(false, ModuleManager.isLoaded(FilesModule::class.java))
-
+    fun `unsaved file changes are still there after the disable event`() {
         val files = requireModule<FilesModule>()
-        val cached = files.yaml(first, "config.yml")
-        assertSame(cached, files.yaml(first, "config.yml"))
+        files.yaml(first, "data.yml")["coins"] = 5
 
-        server.pluginManager.disablePlugin(first)
+        // Bukkit fires the event before the plugin's onDisable, where it usually saves.
+        server.pluginManager.callEvent(PluginDisableEvent(first))
 
-        assertNotSame(cached, files.yaml(first, "config.yml"))
+        assertEquals(5, files.yaml(first, "data.yml").getInt("coins"))
     }
 }

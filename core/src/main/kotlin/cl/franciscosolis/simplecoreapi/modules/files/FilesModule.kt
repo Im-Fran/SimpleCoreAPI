@@ -57,18 +57,6 @@ public class FilesModule : Module {
     public fun json(folder: File, path: String, defaults: Map<String, Any?> = emptyMap()): JsonFile =
         cached(folder, path, defaults, ::JsonFile)
 
-    /**
-     * Drops the cached files under [folder], without saving them.
-     *
-     * The Paper and Spigot bootstraps call it with a plugin's data folder as soon as that plugin
-     * starts disabling, which is **before** its `onDisable`: save there through the reference
-     * you already hold, because asking again reads the file from disk.
-     */
-    public fun forget(folder: File) {
-        val root = folder.toPath().toAbsolutePath().normalize()
-        synchronized(cache) { cache.values.removeIf { it.file.toPath().startsWith(root) } }
-    }
-
     /** Clears the file cache. The next access reads from disk again. */
     public fun clearCache() {
         synchronized(cache) { cache.clear() }

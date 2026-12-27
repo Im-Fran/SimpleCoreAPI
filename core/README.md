@@ -115,10 +115,7 @@ val shared = files.json("data.json")   // inside SimpleCoreAPI.dataFolder
   shares**.
 - Paths that leave their folder (`../`) are rejected.
 - Files are **cached by canonical path**, so asking for the same file returns one instance.
-  `clearCache()` makes the next access read from disk again, and `forget(folder)` does it for one
-  folder.
-- On Paper and Spigot a plugin's folder is forgotten when it starts disabling, **before its
-  `onDisable`**: save there through the reference you got earlier, not by asking for the file again.
+  `clearCache()` makes the next access read from disk again.
 - `save()` is atomic where the file system allows it, keeps the permissions of the file it replaces
   and writes through symlinks. `DataFile` is safe to use from several threads.
 - Maps and lists are copied on the way in and out: to change one, `set` it again.

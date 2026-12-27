@@ -56,7 +56,7 @@ dependencies:
 | Phase | What it does |
 |---|---|
 | `onEnable` | `SimpleCoreAPI.init(Platform.PAPER, logger, dataFolder)`, listens to `PluginDisableEvent` and installs the Brigadier `COMMANDS` lifecycle hook |
-| Another plugin disables | `ModuleManager.releaseOwner(plugin)`, and `FilesModule` forgets its folder |
+| Another plugin disables | `ModuleManager.releaseOwner(plugin)` |
 | `onDisable` | `ModuleManager.disableAll()`, then `SimpleCoreAPI.reset()` |
 
 It loads no modules. It installs the Brigadier hook at startup because Paper only accepts lifecycle

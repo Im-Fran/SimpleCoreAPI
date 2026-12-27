@@ -25,7 +25,7 @@ not a single instance in memory: the first call to `requireModule<T>()` creates 
 every plugin shares the same one. A server that only touches files never instantiates the networking
 module.
 
-The core (`simplecoreapi-core`) has no Minecraft dependencies and works in any JVM project: its 41
+The core (`simplecoreapi-core`) has no Minecraft dependencies and works in any JVM project: its 40
 tests run without starting a server.
 
 ```kotlin
@@ -215,7 +215,7 @@ reverse load order, so a module is always disabled before the ones it depends on
 
 A module that keeps something on behalf of other plugins can also override
 `onOwnerDisable(owner: Any)` to release it. On Paper and Spigot it is called whenever a plugin is
-disabled; BungeeCord only disables plugins on shutdown.
+being disabled, just before its own `onDisable`; BungeeCord only disables plugins on shutdown.
 
 > **Known limitation.** The registry is global and lives as long as SimpleCoreAPI is enabled. If you
 > reload a third-party plugin with `/reload`, its module stays around pointing at the old
