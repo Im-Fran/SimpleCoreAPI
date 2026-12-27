@@ -28,6 +28,12 @@ tasks.shadowJar {
     // Avoids clashing with the copies the server already ships.
     relocate("org.yaml.snakeyaml", "cl.franciscosolis.simplecoreapi.libs.snakeyaml")
     relocate("com.google.gson", "cl.franciscosolis.simplecoreapi.libs.gson")
+    relocate("com.zaxxer.hikari", "cl.franciscosolis.simplecoreapi.libs.hikari")
+    relocate("org.mariadb.jdbc", "cl.franciscosolis.simplecoreapi.libs.mariadb")
+
+    // HikariCP logs through SLF4J: use the server's own, so its messages reach the server log.
+    // Paper and Velocity expose it in their API, the Minecraft and BungeeCord servers ship it.
+    dependencies { exclude(dependency("org.slf4j:.*")) }
 
     exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/maven/**")
     mergeServiceFiles()

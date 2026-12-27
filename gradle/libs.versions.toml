@@ -8,6 +8,9 @@ bungee = "26.1-R0.1-SNAPSHOT"
 velocity = "4.4.1"
 snakeyaml = "2.7"
 gson = "2.14.0"
+hikari = "7.1.0"
+mariadb = "3.5.11"
+sqlite = "3.55.0.0"
 junit = "6.1.3"
 mockbukkit = "4.134.1"
 
@@ -18,6 +21,9 @@ bungee-api = { module = "net.md-5:bungeecord-api", version.ref = "bungee" }
 velocity-api = { module = "com.velocitypowered:velocity-api", version.ref = "velocity" }
 snakeyaml = { module = "org.yaml:snakeyaml", version.ref = "snakeyaml" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
+hikari = { module = "com.zaxxer:HikariCP", version.ref = "hikari" }
+mariadb = { module = "org.mariadb.jdbc:mariadb-java-client", version.ref = "mariadb" }
+sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 mockbukkit = { module = "org.mockbukkit.mockbukkit:mockbukkit-v26.3", version.ref = "mockbukkit" }

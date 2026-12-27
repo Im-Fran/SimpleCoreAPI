@@ -164,6 +164,42 @@ Every method takes an optional `headers` map and `timeout`. `download` throws wh
 isn't 2xx and writes nothing in that case. **All calls block**, so on a server run them off the
 main thread.
 
+### `DatabaseModule`
+
+SQLite and MySQL/MariaDB over JDBC, pooled with HikariCP. MySQL is reached through the MariaDB
+driver. Both libraries are relocated in the universal jar and appear nowhere in the public API.
+
+```kotlin
+val databases = requireModule<DatabaseModule>()
+val db = databases.sqlite(this, File(dataFolder, "data.db"))
+val remote = databases.mysql(this, MySqlConfig("localhost", "game", "user", password, sslMode = "verify-full"))
+
+db.migrate(listOf("CREATE TABLE users (name VARCHAR(32) PRIMARY KEY, coins INTEGER)"))
+db.update("INSERT INTO users VALUES (?, ?)", name, 0)
+val coins = db.query("SELECT coins FROM users WHERE name = ?", name) { it.getInt(1) }
+
+db.transaction {                       // rolls back if anything is thrown
+    update("UPDATE users SET coins = coins - ? WHERE name = ?", 5, from)
+    update("UPDATE users SET coins = coins + ? WHERE name = ?", 5, to)
+}
+
+db.async { query("SELECT name FROM users") { it.getString(1) } }
+    .thenAccept { names -> }           // not on the main thread
+```
+
+- **SQLite is not bundled.** Paper and Spigot ship `org.sqlite`; elsewhere add
+  `org.xerial:sqlite-jdbc` yourself, or `sqlite` fails saying so. It uses a single connection.
+- Calls block. `async` runs them on the database's own threads and returns a `CompletableFuture`.
+- Inside `transaction`, use its `query`/`update`: calling the database again throws.
+- `migrate` takes **one statement per entry**, records positions per owner class name (pass
+  `namespace` to fix it) and never repeats one. On SQLite each is atomic. MySQL and MariaDB commit
+  DDL implicitly: a migration that fails halfway may leave changes and runs again, so keep them
+  small and repeatable.
+- Databases stay open while their owner is disabled, so `onDisable` can still save. SimpleCoreAPI
+  closes them when it shuts down; `close()` does it earlier. The same owner reopening the same
+  database gets the open instance.
+- The password is left out of `MySqlConfig.toString()`.
+
 ---
 
 ## 🧪 Tests
