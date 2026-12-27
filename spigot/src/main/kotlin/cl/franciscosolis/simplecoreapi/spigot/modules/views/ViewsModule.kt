@@ -1,0 +1,232 @@
+package cl.franciscosolis.simplecoreapi.spigot.modules.views
+
+import cl.franciscosolis.simplecoreapi.module.Module
+import cl.franciscosolis.simplecoreapi.module.requireModule
+import cl.franciscosolis.simplecoreapi.modules.menu.ViewLabels
+import cl.franciscosolis.simplecoreapi.modules.menu.stepped
+import cl.franciscosolis.simplecoreapi.spigot.modules.item.item
+import cl.franciscosolis.simplecoreapi.spigot.modules.menu.Menu
+import cl.franciscosolis.simplecoreapi.spigot.modules.menu.MenuButton
+import cl.franciscosolis.simplecoreapi.spigot.modules.menu.MenuClick
+import cl.franciscosolis.simplecoreapi.spigot.modules.menu.MenuModule
+import org.bukkit.Material
+import org.bukkit.entity.EntityType
+import org.bukkit.entity.Player
+import org.bukkit.inventory.ItemStack
+import org.bukkit.plugin.Plugin
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * Ready made menus that ask a player for something.
+ *
+ * ```kotlin
+ * requireModule<ViewsModule>().pickTime(plugin, player, "Ban for") { duration -> }
+ * ```
+ *
+ * Each call opens a menu for that player and returns it. The callback runs once, on a click: closing
+ * the menu calls nothing. Call them from the server thread.
+ */
+public class ViewsModule : Module {
+
+    /** A yes or no question. */
+    public fun confirm(
+        plugin: Plugin,
+        player: Player,
+        title: String,
+        labels: ViewLabels = ViewLabels(),
+        callback: (Boolean) -> Unit,
+    ): Menu {
+        val menu = menu(plugin, title, 3)
+        val answer = once(player, callback)
+        menu.set(11, named(Material.EMERALD_BLOCK, labels.yes)) { answer(it, true) }
+        menu.set(15, named(Material.REDSTONE_BLOCK, labels.no)) { answer(it, false) }
+        menu.open(player)
+        return menu
+    }
+
+    /** Every material that exists as an item and passes [filter], with a search button. */
+    public fun pickMaterial(
+        plugin: Plugin,
+        player: Player,
+        title: String,
+        filter: (Material) -> Boolean = { true },
+        labels: ViewLabels = ViewLabels(),
+        callback: (Material) -> Unit,
+    ): Menu {
+        val materials = Material.entries.filter {
+            !it.name.startsWith("LEGACY_") && !it.isAir && it.isItem && filter(it)
+        }
+        return pick(plugin, player, title, labels, materials.map { it to ItemStack(it) }, callback)
+    }
+
+    /** Every entity that has a spawn egg and passes [filter], with a search button. */
+    public fun pickEntity(
+        plugin: Plugin,
+        player: Player,
+        title: String,
+        filter: (EntityType) -> Boolean = { true },
+        labels: ViewLabels = ViewLabels(),
+        callback: (EntityType) -> Unit,
+    ): Menu {
+        val entities = EntityType.entries.filter { it != EntityType.UNKNOWN && filter(it) }.mapNotNull { type ->
+            Material.matchMaterial("${type.key.key}_spawn_egg")?.let { type to ItemStack(it) }
+        }
+        return pick(plugin, player, title, labels, entities, callback)
+    }
+
+    /** A length of time, to the second. It cannot be confirmed under [minimum]. */
+    public fun pickTime(
+        plugin: Plugin,
+        player: Player,
+        title: String,
+        initial: Duration = Duration.ZERO,
+        minimum: Duration = Duration.ZERO,
+        labels: ViewLabels = ViewLabels(),
+        callback: (Duration) -> Unit,
+    ): Menu {
+        val units = listOf(labels.days to 86_400L, labels.hours to 3_600L, labels.minutes to 60L, labels.seconds to 1L)
+        return stepper(
+            plugin, player, title, labels, units, listOf(1, 3, 5, 7),
+            initial.inWholeSeconds, minimum.inWholeSeconds,
+            { it.seconds.toString() },
+        ) { callback(it.seconds) }
+    }
+
+    /** A number of ticks. It cannot be confirmed under [minimum]. */
+    public fun pickTicks(
+        plugin: Plugin,
+        player: Player,
+        title: String,
+        initial: Long = 0,
+        minimum: Long = 0,
+        labels: ViewLabels = ViewLabels(),
+        callback: (Long) -> Unit,
+    ): Menu = stepper(
+        plugin, player, title, labels, listOf(labels.ticks to 1L), listOf(4),
+        initial, minimum, Long::toString, callback,
+    )
+
+    /** A date and time in [zone], to the minute. */
+    public fun pickDateTime(
+        plugin: Plugin,
+        player: Player,
+        title: String,
+        zone: ZoneId,
+        initial: Instant = Instant.now(),
+        labels: ViewLabels = ViewLabels(),
+        callback: (Instant) -> Unit,
+    ): Menu {
+        val menu = menu(plugin, title, 4)
+        val answer = once(player, callback)
+        var time = ZonedDateTime.ofInstant(initial, zone).truncatedTo(ChronoUnit.MINUTES)
+        val columns = listOf(
+            Triple(labels.years, ChronoUnit.YEARS) { time.year },
+            Triple(labels.months, ChronoUnit.MONTHS) { time.monthValue },
+            Triple(labels.days, ChronoUnit.DAYS) { time.dayOfMonth },
+            Triple(labels.hours, ChronoUnit.HOURS) { time.hour },
+            Triple(labels.minutes, ChronoUnit.MINUTES) { time.minute },
+        )
+        fun draw() {
+            columns.forEachIndexed { index, (label, unit, value) ->
+                val column = index + 2
+                fun move(amount: Long): (MenuClick) -> Unit = {
+                    time = time.plus(if (it.type.isShiftClick) amount * 10 else amount, unit)
+                    draw()
+                }
+                menu.set(column, named(Material.LIME_DYE, "+ $label", labels.hint), move(1))
+                menu.set(column + 9, named(Material.PAPER, "$label: ${value()}"))
+                menu.set(column + 18, named(Material.RED_DYE, "- $label", labels.hint), move(-1))
+            }
+            val text = time.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+            menu.set(31, named(Material.EMERALD_BLOCK, "${labels.confirm}: $text")) { answer(it, time.toInstant()) }
+        }
+        draw()
+        menu.open(player)
+        return menu
+    }
+
+    private fun <T> pick(
+        plugin: Plugin,
+        player: Player,
+        title: String,
+        labels: ViewLabels,
+        choices: List<Pair<T, ItemStack>>,
+        callback: (T) -> Unit,
+    ): Menu {
+        val menu = menu(plugin, title, 6)
+        val answer = once(player, callback)
+        menu.paginate(
+            choices.map { (value, icon) -> MenuButton(icon) { answer(it, value) } },
+            named(Material.ARROW, labels.previous),
+            named(Material.ARROW, labels.next),
+        )
+        menu.search(49, named(Material.COMPASS, labels.search), labels.search)
+        menu.open(player)
+        return menu
+    }
+
+    /** Plus and minus buttons for each of [units], in their [columns], over one [initial] total. */
+    private fun stepper(
+        plugin: Plugin,
+        player: Player,
+        title: String,
+        labels: ViewLabels,
+        units: List<Pair<String, Long>>,
+        columns: List<Int>,
+        initial: Long,
+        minimum: Long,
+        format: (Long) -> String,
+        callback: (Long) -> Unit,
+    ): Menu {
+        val menu = menu(plugin, title, 4)
+        val answer = once(player, callback)
+        var total = initial.coerceAtLeast(0)
+        fun draw() {
+            units.forEachIndexed { index, (label, size) ->
+                val column = columns[index]
+                fun move(delta: Long): (MenuClick) -> Unit = {
+                    total = stepped(total, delta, it.type.isShiftClick)
+                    draw()
+                }
+                menu.set(column, named(Material.LIME_DYE, "+ $label", labels.hint), move(size))
+                menu.set(column + 9, named(Material.CLOCK, label))
+                menu.set(column + 18, named(Material.RED_DYE, "- $label", labels.hint), move(-size))
+            }
+            if (total >= minimum) {
+                val name = "${labels.confirm}: ${format(total)}"
+                menu.set(31, named(Material.EMERALD_BLOCK, name)) { answer(it, total) }
+            } else {
+                menu.set(31, named(Material.BARRIER, "${labels.minimum}: ${format(minimum)}"))
+            }
+        }
+        draw()
+        menu.open(player)
+        return menu
+    }
+
+    private fun menu(plugin: Plugin, title: String, rows: Int) =
+        requireModule<MenuModule>().create(plugin, title, rows)
+
+    /** Closes the view and hands over the first answer: later clicks may still arrive. */
+    private fun <T> once(player: Player, callback: (T) -> Unit): (MenuClick, T) -> Unit {
+        var answered = false
+        return { click, value ->
+            if (!answered) {
+                answered = true
+                click.menu.close(player)
+                callback(value)
+            }
+        }
+    }
+
+    private fun named(material: Material, name: String, hint: String? = null): ItemStack = item(material) {
+        name(name)
+        if (hint != null) lore(hint)
+    }
+}
