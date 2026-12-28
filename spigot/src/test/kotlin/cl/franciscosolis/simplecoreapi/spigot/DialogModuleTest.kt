@@ -91,7 +91,7 @@ class DialogModuleTest {
         timeout = 5.seconds,
         closeable = closeable,
         onCancel = if (cancel) ({ events += "cancel" }) else null,
-        onFailure = if (failure) ({ it: FormFailure -> events += it.name }) else null,
+        onFailure = if (failure) ({ reason: FormFailure -> events += reason.name }) else null,
     ) { events += it.text("password") }
 
     private fun click(button: ActionButton, password: String? = null) {

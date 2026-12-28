@@ -200,7 +200,9 @@ public class DialogModule : Module {
         Bukkit.getScheduler().runTaskLater(
             plugin,
             Runnable {
-                if (pending.expire(player.uniqueId, id) != null) onMainThread(plugin, player) { safely(plugin, expired) }
+                if (pending.expire(player.uniqueId, id) != null) {
+                    onMainThread(plugin, player) { safely(plugin, expired) }
+                }
             },
             ticks,
         )
