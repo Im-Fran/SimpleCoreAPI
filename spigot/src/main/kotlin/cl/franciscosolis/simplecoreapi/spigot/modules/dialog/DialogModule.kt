@@ -150,8 +150,10 @@ public class DialogModule : Module {
     ) {
         require(fields.map { it.key }.toSet().size == fields.size) { "Duplicate field key" }
         val copy = fields.toList()
+        val cancellable = closeable || onCancel != null
+        // The client writes the choice: "no" only counts if that button was offered.
         val handler = Handler(plugin) { choice, data ->
-            if (choice == NO) {
+            if (choice == NO && cancellable) {
                 onCancel?.invoke()
             } else {
                 val received = data as? JsonObject
@@ -171,7 +173,7 @@ public class DialogModule : Module {
         }
         val base = base(title, body).inputs(copy.map(::input)).canCloseWithEscape(closeable)
         val submitButton = ActionButton(label(submit, "gui.done"), action(id, YES))
-        val dialog = if (closeable || onCancel != null) {
+        val dialog = if (cancellable) {
             ConfirmationDialog(base)
                 .yes(submitButton)
                 .no(ActionButton(label(cancel, "gui.cancel"), action(id, NO)))

@@ -124,6 +124,17 @@ class DialogModuleTest {
     }
 
     @Test
+    fun `a forged cancel without a cancel button is an invalid answer`() {
+        form(closeable = false)
+        val submit = assertIs<NoticeDialog>(shown.last()).action().action() as CustomClickAction
+        val forged = submit.id().removeSuffix("/yes") + "/no"
+
+        dialogs.listener.onClick(PlayerCustomClickEvent(player, checkNotNull(NamespacedKey.fromString(forged)), null))
+
+        assertEquals(listOf("INVALID"), events)
+    }
+
+    @Test
     fun `cancel calls onCancel and nothing else afterwards`() {
         form(closeable = false, cancel = true)
         val dialog = confirmation()
