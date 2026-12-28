@@ -1,16 +1,66 @@
 package cl.franciscosolis.simplecoreapi.spigot.modules.menu
 
+import cl.franciscosolis.simplecoreapi.module.requireModule
+import cl.franciscosolis.simplecoreapi.modules.dialog.FormField
+import cl.franciscosolis.simplecoreapi.modules.menu.matchesSearch
+import cl.franciscosolis.simplecoreapi.spigot.modules.dialog.DialogModule
 import cl.franciscosolis.simplecoreapi.spigot.SpigotBootstrap
 import org.bukkit.Bukkit
+import org.bukkit.ChatColor
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
+import org.bukkit.event.inventory.InventoryType
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.InventoryHolder
 import org.bukkit.inventory.ItemStack
 import org.bukkit.plugin.Plugin
+import java.util.UUID
+import java.util.logging.Level
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import org.bukkit.scheduler.BukkitTask
 
 /** An item of a [Menu] and what happens when it is clicked. Without [action] it is decoration. */
-public class MenuButton(public val item: ItemStack, public val action: ((MenuClick) -> Unit)? = null)
+public class MenuButton(public val item: ItemStack, public val action: ((MenuClick) -> Unit)? = null) {
+
+    internal var render: ((Long) -> ItemStack)? = null
+    internal var period = 0L
+    internal var step = 0L
+    internal var current = item
+
+    /**
+     * An animated button: every [period] its item becomes `render(step)`, with `step` counting the
+     * periods since the menu was created. [item] is the one of step 0, which is what `search` reads.
+     */
+    public constructor(
+        period: Duration,
+        action: ((MenuClick) -> Unit)? = null,
+        render: (step: Long) -> ItemStack,
+    ) : this(render(0), action) {
+        require(period >= TICK) { "The period cannot be shorter than a tick: $period" }
+        this.period = period.inWholeMilliseconds
+        this.render = render
+    }
+
+    private companion object {
+        val TICK = 50.milliseconds
+    }
+}
+
+/** A tab of [Menu.tabs]: its [icon] and the buttons it shows. */
+public class MenuTab(public val icon: ItemStack, public val buttons: List<MenuButton>)
+
+/** The shape of a menu. */
+public enum class MenuLayout {
+    /** A chest of 3 rows. */
+    CHEST,
+
+    /** A crafting table: slot 0 is the result, 1 to 9 the grid. */
+    WORKBENCH,
+
+    /** A furnace: slot 0 is the input, 1 the fuel, 2 the output. Not available on Spigot. */
+    FURNACE,
+}
 
 /** A click on a button of [menu]. */
 public class MenuClick(
@@ -34,20 +84,48 @@ public class Menu internal constructor(
     /** The plugin that owns the menu. */
     public val plugin: Plugin,
     title: String,
+    /** Rows of a chest, 0 in other layouts. */
     public val rows: Int,
+    type: InventoryType? = null,
 ) : InventoryHolder {
 
     private val buttons = HashMap<Int, MenuButton>()
     private var paged: List<MenuButton> = emptyList()
+
+    /** The buttons of [paged] that match [query]. */
+    private var visible: List<MenuButton> = emptyList()
+    private var query = ""
     private var previous: MenuButton? = null
     private var next: MenuButton? = null
 
-    /** Number of slots. */
-    public val size: Int = rows * 9
+    private val inventory: Inventory =
+        if (type == null) Bukkit.createInventory(this, rows * 9, title) else Bukkit.createInventory(this, type, title)
 
-    private val inventory: Inventory = Bukkit.createInventory(this, size, title)
+    init {
+        // Clicks are blocked by recognising the holder: without it the items could be taken.
+        check(inventory.holder === this) { "This server does not keep the menu of this inventory" }
+    }
+
+    /** Number of slots. */
+    public val size: Int = inventory.size
+
+    private var tabList: List<MenuTab> = emptyList()
+    private var selected = 0
+    private var tabButtons: Map<Int, MenuButton> = emptyMap()
+
+    /** First slot of the paginated list, and how many it holds. */
+    private val start get() = if (tabList.isEmpty()) 0 else ROW
+    private val perPage get() = size - ROW - start
 
     override fun getInventory(): Inventory = inventory
+
+    /** Milliseconds since the menu was created: the clock of its animations. */
+    internal var clock: () -> Long = System.nanoTime().let { born -> { (System.nanoTime() - born) / 1_000_000 } }
+
+    /** The task that animates the menu for each of its viewers. */
+    internal val tickers = HashMap<UUID, BukkitTask>()
+    private var titlePeriod = 0L
+    private var titleRender: ((Long) -> String)? = null
 
     /** Decoration for the slots without a button. */
     public var filler: ItemStack? = null
@@ -65,12 +143,34 @@ public class Menu internal constructor(
 
     /** Number of pages, at least 1. */
     public val pageCount: Int
-        get() = if (paged.isEmpty()) 1 else (paged.size - 1) / (size - 9) + 1
+        get() = if (visible.isEmpty()) 1 else (visible.size - 1) / perPage + 1
 
     public operator fun set(slot: Int, button: MenuButton) {
         checkSlot(slot)
         buttons[slot] = button
         render(slot)
+        animateViewers()
+    }
+
+    /**
+     * Puts in [slot] a button whose item is `render(step)`, redrawn every [period] while someone is
+     * looking at the menu. See `frames` to loop over fixed items.
+     */
+    public fun animate(
+        slot: Int,
+        period: Duration,
+        action: ((MenuClick) -> Unit)? = null,
+        render: (step: Long) -> ItemStack,
+    ) {
+        set(slot, MenuButton(period, action, render))
+    }
+
+    /** Changes the title to `render(step)` every [period] while someone is looking at the menu. */
+    public fun animateTitle(period: Duration, render: (step: Long) -> String) {
+        require(period >= 50.milliseconds) { "The period cannot be shorter than a tick: $period" }
+        titlePeriod = period.inWholeMilliseconds
+        titleRender = render
+        animateViewers()
     }
 
     public fun set(slot: Int, item: ItemStack, action: ((MenuClick) -> Unit)? = null) {
@@ -89,11 +189,69 @@ public class Menu internal constructor(
      * a slot take precedence. Needs at least 2 rows. Calling it again replaces the list.
      */
     public fun paginate(buttons: List<MenuButton>, previousItem: ItemStack, nextItem: ItemStack) {
-        check(rows > 1) { "Pagination needs at least 2 rows" }
+        check(rows > 1) { "Pagination needs a chest of at least 2 rows" }
+        tabList = emptyList()
+        tabButtons = emptyMap()
+        list(buttons, previousItem, nextItem)
+    }
+
+    /**
+     * Like [paginate], with up to 7 tabs centered on the first row that choose which buttons are
+     * listed. The first one starts selected. Needs a chest of at least 3 rows.
+     */
+    public fun tabs(tabs: List<MenuTab>, previousItem: ItemStack, nextItem: ItemStack) {
+        check(rows > 2) { "Tabs need a chest of at least 3 rows" }
+        require(tabs.size in 1..TAB_SLOTS.size) { "There are 1 to 7 tabs, not ${tabs.size}" }
+        tabList = tabs.toList()
+        selected = 0
+        drawTabs()
+        list(tabList[0].buttons, previousItem, nextItem)
+    }
+
+    private fun drawTabs() {
+        tabButtons = TAB_SLOTS[tabList.size - 1].zip(tabList.indices).associate { (slot, index) ->
+            val icon = tabList[index].icon.clone()
+            if (index == selected) icon.itemMeta = icon.itemMeta?.apply { setEnchantmentGlintOverride(true) }
+            slot to MenuButton(icon) { select(index) }
+        }
+    }
+
+    private fun select(index: Int) {
+        selected = index
+        drawTabs()
+        paged = tabList[index].buttons.toList()
+        visible = matching()
+        page = 0
+        animateViewers()
+    }
+
+    private fun list(buttons: List<MenuButton>, previousItem: ItemStack, nextItem: ItemStack) {
         paged = buttons.toList()
         previous = MenuButton(previousItem) { page-- }
         next = MenuButton(nextItem) { page++ }
+        visible = matching()
         page = page
+        animateViewers()
+    }
+
+    /**
+     * A button that asks for a text and leaves in the list given to [paginate] only the buttons
+     * whose item name, lore or material id contain it. An empty text shows all of them again.
+     *
+     * Like the page, the filter is shared by every viewer. Cancelling the question leaves the menu
+     * closed. It cannot take a slot of the page buttons.
+     */
+    public fun search(slot: Int, item: ItemStack, title: String) {
+        check(rows > 1) { "Search needs pagination, which needs at least 2 rows" }
+        require(slot != size - ROW && slot != size - 1) { "Slot $slot belongs to a page button" }
+        set(slot, item) { click -> ask(click.player, title) }
+    }
+
+    /** Applies the search for [text] and goes back to the first page. */
+    internal fun filter(text: String) {
+        query = text
+        visible = matching()
+        page = 0
     }
 
     /** Draws every slot again. Only needed after mutating an [ItemStack] already given to the menu. */
@@ -113,18 +271,85 @@ public class Menu internal constructor(
 
     internal fun buttonAt(slot: Int): MenuButton? {
         buttons[slot]?.let { return it }
-        if (paged.isEmpty()) return null
-        val perPage = size - 9
+        // Neither paginate nor tabs was called.
+        if (previous == null) return null
         return when {
-            slot < perPage -> paged.getOrNull(page * perPage + slot)
-            slot == perPage && page > 0 -> previous
+            slot < start -> tabButtons[slot]
+            slot < size - ROW -> visible.getOrNull(page * perPage + slot - start)
+            slot == size - ROW && page > 0 -> previous
             slot == size - 1 && page < pageCount - 1 -> next
             else -> null
         }
     }
 
+    private fun matching(): List<MenuButton> = if (query.isBlank()) paged else paged.filter { button ->
+        val meta = button.item.itemMeta
+        val texts = listOfNotNull(meta?.displayName) + meta?.lore.orEmpty()
+        val id = button.item.type.key.key
+        matchesSearch(query, texts.mapNotNull(ChatColor::stripColor) + id + id.replace('_', ' '))
+    }
+
+    private fun ask(player: Player, title: String) {
+        onNextTick {
+            if (!plugin.isEnabled) return@onNextTick
+            // The dialog would be closed by the inventory, not the other way around.
+            player.closeInventory()
+            val field = FormField.Text("query", title, query, MAX_QUERY)
+            requireModule<DialogModule>().form(plugin, player, title, listOf(field)) {
+                filter(it.text("query"))
+                open(player)
+            }
+        }
+    }
+
+    private fun animateViewers() {
+        inventory.viewers.filterIsInstance<Player>().forEach(::animateFor)
+    }
+
+    /** Called when [player] opens the menu. The task it starts ends by itself once they leave it. */
+    internal fun animateFor(player: Player) {
+        val buttonsMove = buttons.values.any { it.render != null } || paged.any { it.render != null }
+        if ((titleRender == null && !buttonsMove) || player.uniqueId in tickers) return
+        val id = player.uniqueId
+        tickers[id] = Bukkit.getScheduler().runTaskTimer(SpigotBootstrap.instance, Runnable {
+            if (plugin.isEnabled && player.isOnline && player in inventory.viewers) {
+                tick(player)
+            } else {
+                tickers.remove(id)?.cancel()
+            }
+        }, 1L, 1L)
+    }
+
+    private fun tick(player: Player) {
+        for (slot in 0 until size) {
+            val button = buttonAt(slot)?.takeIf { it.render != null } ?: continue
+            advance(button)
+            if (inventory.getItem(slot) != button.current) inventory.setItem(slot, button.current)
+        }
+        val render = titleRender ?: return
+        runCatching {
+            val title = render(clock() / titlePeriod)
+            if (player.openInventory.title != title) player.openInventory.setTitle(title)
+        }.onFailure {
+            titleRender = null
+            plugin.logger.log(Level.SEVERE, "Animated title failed", it)
+        }
+    }
+
+    /** Brings an animated [button] up to date. One that fails stays as it was for good. */
+    private fun advance(button: MenuButton) {
+        val render = button.render ?: return
+        val step = clock() / button.period
+        if (step == button.step) return
+        button.step = step
+        runCatching { button.current = render(step) }.onFailure {
+            button.render = null
+            plugin.logger.log(Level.SEVERE, "Animated button failed", it)
+        }
+    }
+
     private fun render(slot: Int) {
-        inventory.setItem(slot, buttonAt(slot)?.item ?: filler)
+        inventory.setItem(slot, buttonAt(slot)?.also(::advance)?.current ?: filler)
     }
 
     private fun checkSlot(slot: Int) {
@@ -133,5 +358,18 @@ public class Menu internal constructor(
 
     private fun onNextTick(action: () -> Unit) {
         Bukkit.getScheduler().runTask(SpigotBootstrap.instance, Runnable(action))
+    }
+
+    private companion object {
+        const val MAX_QUERY = 64
+
+        /** Slots in a row. */
+        const val ROW = 9
+
+        /** Where the tabs go, by how many there are. */
+        val TAB_SLOTS = listOf(
+            listOf(4), listOf(3, 5), listOf(3, 4, 5), listOf(2, 3, 5, 6), listOf(2, 3, 4, 5, 6),
+            listOf(1, 2, 3, 5, 6, 7), listOf(1, 2, 3, 4, 5, 6, 7),
+        )
     }
 }

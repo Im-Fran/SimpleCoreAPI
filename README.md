@@ -387,6 +387,61 @@ interpreted, so they can safely come from players. BungeeCord has no boss bars.
 An `item { }` builder, inventory menus with buttons and pagination, and native client notices,
 confirmations and forms.
 
+```kotlin
+item(Material.PLAYER_HEAD) { owner(player) }
+item(Material.PLAYER_HEAD) { texture("https://textures.minecraft.net/texture/...") } // or its Base64 value
+```
+
+On Paper, `skin(Skin)` also takes what `Skin.of("Notch")` returns.
+
+A paginated menu can be searched by item name, lore or material:
+
+```kotlin
+menu.search(49, item(Material.COMPASS), Component.text("Search")) // on Spigot the title is a String
+```
+
+#### Colors, animation and ready made views
+
+```kotlin
+item(Material.CLOCK) { name("<gradient:#ffcc00:#ff5500>Shop</gradient>") } // MiniMessage on Paper
+item(Material.CLOCK) { name(colored("<gradient:#ffcc00:#ff5500>Shop</gradient>")) } // Spigot
+
+menu.animate(13, 100.milliseconds) { step ->
+    item(Material.CLOCK) { name(TextEffects.wave("Shop", step, NamedTextColor.GOLD, NamedTextColor.WHITE)) }
+}
+menu.animate(14, 500.milliseconds, render = frames(ruby, emerald, diamond))
+menu.animateTitle(100.milliseconds) { step -> TextEffects.fade("Sale", step, NamedTextColor.RED, NamedTextColor.YELLOW) }
+```
+
+Animations run only while someone looks at the menu. `menu.tabs(...)` adds categories, and
+`create(plugin, title, MenuLayout.WORKBENCH)` shapes it differently, and `FURNACE` too on Paper. `ViewsModule` has
+`confirm`, `pickMaterial`, `pickEntity`, `pickTime`, `pickTicks` and `pickDateTime`.
+
+### `PlaceholderModule` — Paper and Spigot
+
+Registers PlaceholderAPI placeholders and fills them in texts. PlaceholderAPI is optional: without it
+`register` returns `false` and `set` returns the text unchanged.
+
+```kotlin
+val placeholders = requireModule<PlaceholderModule>()
+placeholders.register(this, "myplugin") { player, params -> if (params == "coins") "5" else null } // %myplugin_coins%
+val rank = placeholders.set(player, "%vault_rank%")
+```
+
+### `HologramModule` — Paper and Spigot
+
+Floating texts and items made of display entities, which face the viewer. They are not saved in the
+world: they come back when their chunk loads and are removed when their plugin is disabled.
+
+```kotlin
+val holograms = requireModule<HologramModule>()
+val sign = holograms.text(this, location, Component.text("Shop")) // on Spigot the text is a String
+holograms.item(this, location.add(0.0, 0.5, 0.0), ItemStack(Material.EMERALD))
+
+sign.visibleByDefault = false
+sign.show(player) // until they leave
+```
+
 ### `NpcModule` — Paper
 
 Fake players made of packets, which clients and mods such as WAILA take for real ones. They have a

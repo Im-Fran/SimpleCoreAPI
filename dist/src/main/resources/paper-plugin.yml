@@ -6,3 +6,11 @@ description: Modular API for building Minecraft plugins in Kotlin
 authors:
   - Im-Fran
 website: https://github.com/Im-Fran/SimpleCoreAPI
+
+dependencies:
+  server:
+    # Optional: PlaceholderModule does nothing without it.
+    PlaceholderAPI:
+      load: BEFORE
+      required: false
+      join-classpath: true

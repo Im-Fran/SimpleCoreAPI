@@ -11,6 +11,8 @@ import org.bukkit.event.Listener
 import org.bukkit.event.inventory.ClickType
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryDragEvent
+import org.bukkit.event.inventory.InventoryOpenEvent
+import org.bukkit.event.inventory.InventoryType
 import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.plugin.Plugin
 import java.util.logging.Level
@@ -41,6 +43,18 @@ public class MenuModule : Module {
         return Menu(plugin, title, rows)
     }
 
+    /**
+     * A new menu shaped as [layout], owned by [plugin].
+     *
+     * @throws UnsupportedOperationException for [MenuLayout.FURNACE], which only Paper can lock.
+     */
+    public fun create(plugin: Plugin, title: String, layout: MenuLayout): Menu = when (layout) {
+        MenuLayout.CHEST -> create(plugin, title, CHEST_ROWS)
+        MenuLayout.WORKBENCH -> Menu(plugin, title, 0, InventoryType.WORKBENCH)
+        // Spigot backs it with a real furnace that forgets its menu: items could be taken out.
+        MenuLayout.FURNACE -> throw UnsupportedOperationException("Furnace menus are only available on Paper")
+    }
+
     override fun onOwnerDisable(owner: Any) {
         closeMenus { it.plugin === owner }
     }
@@ -57,6 +71,10 @@ public class MenuModule : Module {
     private fun close(player: Player, matches: (Menu) -> Boolean) {
         val menu = player.openInventory.topInventory.holder as? Menu ?: return
         if (matches(menu)) player.closeInventory()
+    }
+
+    private companion object {
+        const val CHEST_ROWS = 3
     }
 
     private inner class MenuListener : Listener {
@@ -83,6 +101,12 @@ public class MenuModule : Module {
         @EventHandler(priority = EventPriority.HIGHEST)
         fun onDrag(event: InventoryDragEvent) {
             if (event.view.topInventory.holder is Menu) event.isCancelled = true
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        fun onOpen(event: InventoryOpenEvent) {
+            val menu = event.view.topInventory.holder as? Menu ?: return
+            menu.animateFor(event.player as? Player ?: return)
         }
 
         @EventHandler

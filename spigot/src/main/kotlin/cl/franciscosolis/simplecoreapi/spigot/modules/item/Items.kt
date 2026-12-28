@@ -1,10 +1,15 @@
 package cl.franciscosolis.simplecoreapi.spigot.modules.item
 
+import cl.franciscosolis.simplecoreapi.modules.item.skinTextureUrl
+import org.bukkit.Bukkit
 import org.bukkit.Material
+import org.bukkit.OfflinePlayer
 import org.bukkit.enchantments.Enchantment
 import org.bukkit.inventory.ItemFlag
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.ItemMeta
+import org.bukkit.inventory.meta.SkullMeta
+import java.util.UUID
 
 /** Edits the item being built by [item]. */
 public class ItemBuilder internal constructor(
@@ -35,6 +40,23 @@ public class ItemBuilder internal constructor(
     public fun glow(glow: Boolean = true) {
         meta.setEnchantmentGlintOverride(glow)
     }
+
+    /** Head of [player]. Only for `PLAYER_HEAD`. It does not ask Mojang for the skin. */
+    public fun owner(player: OfflinePlayer) {
+        skull().owningPlayer = player
+    }
+
+    /** Skin from a `textures.minecraft.net` URL or a Base64 `textures` value. Only for `PLAYER_HEAD`. */
+    public fun texture(value: String) {
+        val meta = skull()
+        val url = skinTextureUrl(value)
+        // The id comes from the texture, so equal heads stack.
+        val profile = Bukkit.createPlayerProfile(UUID.nameUUIDFromBytes(url.toString().toByteArray()))
+        profile.setTextures(profile.textures.apply { skin = url })
+        meta.ownerProfile = profile
+    }
+
+    private fun skull(): SkullMeta = requireNotNull(meta as? SkullMeta) { "Only a PLAYER_HEAD has a skin" }
 }
 
 /**
