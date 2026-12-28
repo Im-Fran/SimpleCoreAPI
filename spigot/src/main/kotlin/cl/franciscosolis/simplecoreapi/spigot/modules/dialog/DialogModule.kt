@@ -1,6 +1,7 @@
 package cl.franciscosolis.simplecoreapi.spigot.modules.dialog
 
 import cl.franciscosolis.simplecoreapi.module.Module
+import cl.franciscosolis.simplecoreapi.modules.dialog.FormFailure
 import cl.franciscosolis.simplecoreapi.modules.dialog.FormField
 import cl.franciscosolis.simplecoreapi.modules.dialog.FormValues
 import cl.franciscosolis.simplecoreapi.modules.dialog.PendingResponses
@@ -51,7 +52,7 @@ import kotlin.time.Duration.Companion.minutes
  * What the client sends back is not trusted: it only counts if it comes from the player the dialog
  * was shown to, once, before `timeout`, and with every value valid. Anything else is dropped.
  * Callbacks run on the main thread, and never after the player leaves or the plugin is disabled.
- * Closing a form with Escape triggers no callback. In a confirmation, Escape counts as the no button,
+ * Closing a form with Escape triggers no callback by itself. In a confirmation, Escape counts as the no button,
  * so the callback receives `false`: never treat `false` as an explicit refusal that does something
  * destructive.
  *
@@ -63,7 +64,9 @@ public class DialogModule : Module {
 
     private val pending = PendingResponses<Handler>()
 
-    private val listener = object : Listener {
+    internal val listener = Clicks()
+
+    internal inner class Clicks : Listener {
         @EventHandler
         fun onClick(event: PlayerCustomClickEvent) {
             if (event.id.namespace != NAMESPACE) return
@@ -74,11 +77,7 @@ public class DialogModule : Module {
             val player = event.player
             val handler = pending.take(player.uniqueId, id) ?: return
             val data = event.data
-            onMainThread(handler.plugin, player) {
-                runCatching { handler.answer(parts[2], data) }.onFailure {
-                    handler.plugin.logger.log(Level.SEVERE, "Dialog callback failed", it)
-                }
-            }
+            onMainThread(handler.plugin, player) { safely(handler.plugin) { handler.answer(parts[2], data) } }
         }
 
         @EventHandler
@@ -123,7 +122,18 @@ public class DialogModule : Module {
         show(plugin, player, dialog)
     }
 
-    /** A form. [callback] receives the values when [submit] is pressed; [cancel] just closes it. */
+    /**
+     * A form. [callback] receives the values when [submit] is pressed. [cancel] closes it and calls
+     * [onCancel]. [onFailure] is called if the answer is invalid or [timeout] passes without one, so
+     * the form can be shown again.
+     *
+     * With [closeable] `false` Escape does not close it, and without [onCancel] there is no [cancel]
+     * button: the only way out is to submit. Another dialog or an inventory still replaces it. Pass
+     * [onFailure] too, as the client closes the form even when its answer turns out invalid.
+     *
+     * Only one of [callback], [onCancel] and [onFailure] is ever called. Escape on a closeable form
+     * is not reported by the client, so it ends up as [FormFailure.EXPIRED].
+     */
     public fun form(
         plugin: Plugin,
         player: Player,
@@ -133,29 +143,45 @@ public class DialogModule : Module {
         submit: String? = null,
         cancel: String? = null,
         timeout: Duration = 5.minutes,
+        closeable: Boolean = true,
+        onCancel: (() -> Unit)? = null,
+        onFailure: ((FormFailure) -> Unit)? = null,
         callback: (FormValues) -> Unit,
     ) {
         require(fields.map { it.key }.toSet().size == fields.size) { "Duplicate field key" }
         val copy = fields.toList()
-        val id = pending.register(
-            plugin,
-            player.uniqueId,
-            timeout,
-            Handler(plugin) { choice, data ->
+        val cancellable = closeable || onCancel != null
+        // The client writes the choice: "no" only counts if that button was offered.
+        val handler = Handler(plugin) { choice, data ->
+            if (choice == NO && cancellable) {
+                onCancel?.invoke()
+            } else {
                 val received = data as? JsonObject
                 val values = if (choice == YES) FormValues.parse(copy) { primitive(received?.get(it.key)) } else null
                 if (values != null) {
                     callback(values)
                 } else {
                     plugin.logger.fine("Invalid form answer from ${player.name}")
+                    onFailure?.invoke(FormFailure.INVALID)
                 }
-            },
-        )
-        val base = base(title, body).inputs(copy.map(::input))
-        val dialog = ConfirmationDialog(base)
-            .yes(ActionButton(label(submit, "gui.done"), action(id, YES)))
-            .no(ActionButton(label(cancel, "gui.cancel"), closeAction()))
+            }
+        }
+        val id = if (onFailure == null) {
+            pending.register(plugin, player.uniqueId, timeout, handler)
+        } else {
+            pending.registerTimed(plugin, player.uniqueId, timeout, handler)
+        }
+        val base = base(title, body).inputs(copy.map(::input)).canCloseWithEscape(closeable)
+        val submitButton = ActionButton(label(submit, "gui.done"), action(id, YES))
+        val dialog = if (cancellable) {
+            ConfirmationDialog(base)
+                .yes(submitButton)
+                .no(ActionButton(label(cancel, "gui.cancel"), action(id, NO)))
+        } else {
+            NoticeDialog(base, submitButton)
+        }
         show(plugin, player, dialog)
+        if (onFailure != null) expireLater(plugin, player, id, timeout) { onFailure(FormFailure.EXPIRED) }
     }
 
     override fun onOwnerDisable(owner: Any) {
@@ -165,6 +191,25 @@ public class DialogModule : Module {
     override fun onDisable() {
         pending.clear()
         HandlerList.unregisterAll(listener)
+    }
+
+    // The task belongs to the caller: the server cancels it if that plugin is disabled.
+    private fun expireLater(plugin: Plugin, player: Player, id: UUID, timeout: Duration, expired: () -> Unit) {
+        if (!plugin.isEnabled) return
+        val ticks = ((timeout.inWholeMilliseconds + MILLIS_PER_TICK - 1) / MILLIS_PER_TICK).coerceAtLeast(1)
+        Bukkit.getScheduler().runTaskLater(
+            plugin,
+            Runnable {
+                if (pending.expire(player.uniqueId, id) != null) {
+                    onMainThread(plugin, player) { safely(plugin, expired) }
+                }
+            },
+            ticks,
+        )
+    }
+
+    private fun safely(plugin: Plugin, callback: () -> Unit) {
+        runCatching(callback).onFailure { plugin.logger.log(Level.SEVERE, "Dialog callback failed", it) }
     }
 
     private fun base(title: String, body: String?): DialogBase {
@@ -225,5 +270,6 @@ public class DialogModule : Module {
         const val NAMESPACE = "simplecoreapi"
         const val YES = "yes"
         const val NO = "no"
+        const val MILLIS_PER_TICK = 50L
     }
 }

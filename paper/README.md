@@ -362,10 +362,47 @@ dialogs.form(this, player, Component.text("New home"), fields) { values ->
 - Answers are bound to the player the dialog was shown to, count once and expire (`timeout`, five
   minutes by default). Missing, mistyped, too long or out of range values drop the whole answer.
 - Callbacks run on the player's thread. They are dropped when the player leaves or the plugin is
-  disabled. Closing a form with Escape triggers no callback.
+  disabled. Closing a form with Escape triggers no callback by itself.
 - In a confirmation, **Escape counts as the no button** (`false`): do not hang anything destructive
   on `false`.
-- Only the latest dialog shown to a player can be answered.
+- Only the latest dialog shown to a player can be answered. A form replaced by a newer one is
+  forgotten: none of its callbacks run.
+
+### Forms that cannot be dismissed
+
+`form` also takes:
+
+| Parameter | Default | Effect |
+|---|---|---|
+| `closeable` | `true` | `false`: Escape does not close the form. Without `onCancel` there is no cancel button either. |
+| `onCancel` | `null` | Runs when the cancel button is pressed. |
+| `onFailure` | `null` | Runs with `FormFailure.INVALID` or `FormFailure.EXPIRED`, to show the form again. |
+
+Only one of the submit callback, `onCancel` and `onFailure` runs for each form shown.
+
+```kotlin
+fun askPassword(player: Player) {
+    dialogs.form(
+        this, player, Component.text("Log in"),
+        listOf(FormField.Text("password", Component.text("Password"), maxLength = 64)),
+        cancel = Component.text("Disconnect"),
+        closeable = false,
+        onCancel = { player.kick() },
+        onFailure = { askPassword(player) },
+    ) { values ->
+        if (!checkPassword(player, values.text("password"))) askPassword(player)
+    }
+}
+```
+
+- "Cannot be dismissed" is about the player: **opening an inventory or showing another dialog still
+  replaces it**, from your plugin or any other. Its timeout keeps running after an inventory, so
+  `onFailure` still arrives; after a newer `form` or `confirm` it is forgotten.
+- The client closes the form on submit. If you still need an answer (wrong password, invalid value,
+  timeout), show it again: pass `onFailure` whenever `closeable` is `false`.
+- With `closeable = true`, the client does not report Escape, so `onFailure` receives `EXPIRED` when
+  the timeout passes.
+- `notice` and `confirm` have no `closeable`: Escape there does the same as a button.
 
 ---
 
