@@ -249,6 +249,10 @@ dialogs.form(this, player, "New home", listOf(FormField.Text("name", "Name"))) {
 }
 ```
 
+`closeable = false`, `onCancel` and `onFailure` make forms the player cannot dismiss, exactly as
+[on Paper](../paper#forms-that-cannot-be-dismissed). Opening an inventory or another dialog still
+replaces them.
+
 ---
 
 ## 🔘 `ChatModule`

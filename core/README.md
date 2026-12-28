@@ -278,7 +278,7 @@ has no registration for it, and `PendingButtons` keeps track of clickable chat m
 
 `FormField`, `FormValues` and `PendingResponses` are the platform independent half of the
 `DialogModule` of Paper and Spigot: field definitions, validation of what a client sends back, and
-single use answers bound to a player.
+single use answers bound to a player. `FormFailure` says why a form ended without a usable answer.
 
 ---
 

@@ -113,4 +113,30 @@ class DialogResponsesTest {
         pending.discardPlayer(player)
         assertEquals(0, pending.size)
     }
+
+    @Test
+    fun `a dialog waiting for its timer survives late answers and expires once`() {
+        val id = pending.registerTimed("owner", player, 5.seconds, "handler")
+        now = 5.seconds.inWholeNanoseconds
+        pending.register("owner", UUID.randomUUID(), 5.seconds, "other")
+
+        assertNull(pending.take(player, id))
+        assertEquals("handler", pending.expire(player, id))
+        assertNull(pending.expire(player, id))
+    }
+
+    @Test
+    fun `an answered, replaced or discarded dialog does not expire`() {
+        val answered = pending.registerTimed("owner", player, 5.seconds, "a")
+        pending.take(player, answered)
+        assertNull(pending.expire(player, answered))
+
+        val replaced = pending.registerTimed("owner", player, 5.seconds, "b")
+        pending.registerTimed("owner", player, 5.seconds, "c")
+        assertNull(pending.expire(player, replaced))
+
+        val gone = pending.registerTimed("owner", player, 5.seconds, "d")
+        pending.discardPlayer(player)
+        assertNull(pending.expire(player, gone))
+    }
 }
