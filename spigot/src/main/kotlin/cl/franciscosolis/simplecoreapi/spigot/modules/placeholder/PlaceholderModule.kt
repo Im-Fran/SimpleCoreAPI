@@ -42,10 +42,9 @@ public class PlaceholderModule : Module {
         resolver: (player: OfflinePlayer?, params: String) -> String?,
     ): Boolean {
         require(isPlaceholderIdentifier(identifier)) { "Invalid placeholder identifier: '$identifier'" }
-        if (!isAvailable) return false
-        val unregister = PapiBridge.register(plugin, identifier, resolver) ?: return false
-        expansions[identifier] = Registered(plugin, unregister)
-        return true
+        val unregister = if (isAvailable) PapiBridge.register(plugin, identifier, resolver) else null
+        unregister?.let { expansions[identifier] = Registered(plugin, it) }
+        return unregister != null
     }
 
     /** Removes the expansion [plugin] registered as [identifier]. */

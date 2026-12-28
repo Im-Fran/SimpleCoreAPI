@@ -35,6 +35,8 @@ import kotlin.time.Duration.Companion.seconds
  * Each call opens a menu for that player and returns it. The callback runs once, on a click: closing
  * the menu calls nothing. Call them from the server thread.
  */
+// Each view takes its optional arguments by name, which is what makes the lists long.
+@Suppress("LongParameterList")
 public class ViewsModule : Module {
 
     /** A yes or no question. */
@@ -47,8 +49,8 @@ public class ViewsModule : Module {
     ): Menu {
         val menu = menu(plugin, title, 3)
         val answer = once(player, callback)
-        menu.set(11, named(Material.EMERALD_BLOCK, labels.yes)) { answer(it, true) }
-        menu.set(15, named(Material.REDSTONE_BLOCK, labels.no)) { answer(it, false) }
+        menu.set(YES_SLOT, named(Material.EMERALD_BLOCK, labels.yes)) { answer(it, true) }
+        menu.set(NO_SLOT, named(Material.REDSTONE_BLOCK, labels.no)) { answer(it, false) }
         menu.open(player)
         return menu
     }
@@ -95,7 +97,7 @@ public class ViewsModule : Module {
     ): Menu {
         val units = listOf(labels.days to 86_400L, labels.hours to 3_600L, labels.minutes to 60L, labels.seconds to 1L)
         return stepper(
-            plugin, player, title, labels, units, listOf(1, 3, 5, 7),
+            plugin, player, title, labels, units, TIME_COLUMNS,
             initial.inWholeSeconds, minimum.inWholeSeconds,
             { it.seconds.toString() },
         ) { callback(it.seconds) }
@@ -111,7 +113,7 @@ public class ViewsModule : Module {
         labels: ViewLabels = ViewLabels(),
         callback: (Long) -> Unit,
     ): Menu = stepper(
-        plugin, player, title, labels, listOf(labels.ticks to 1L), listOf(4),
+        plugin, player, title, labels, listOf(labels.ticks to 1L), TICKS_COLUMN,
         initial, minimum, Long::toString, callback,
     )
 
@@ -139,15 +141,16 @@ public class ViewsModule : Module {
             columns.forEachIndexed { index, (label, unit, value) ->
                 val column = index + 2
                 fun move(amount: Long): (MenuClick) -> Unit = {
-                    time = time.plus(if (it.type.isShiftClick) amount * 10 else amount, unit)
+                    time = time.plus(if (it.type.isShiftClick) amount * FAST_STEP else amount, unit)
                     draw()
                 }
                 menu.set(column, named(Material.LIME_DYE, "+ $label", labels.hint), move(1))
-                menu.set(column + 9, named(Material.PAPER, "$label: ${value()}"))
-                menu.set(column + 18, named(Material.RED_DYE, "- $label", labels.hint), move(-1))
+                menu.set(column + LABEL_ROW, named(Material.PAPER, "$label: ${value()}"))
+                menu.set(column + MINUS_ROW, named(Material.RED_DYE, "- $label", labels.hint), move(-1))
             }
             val text = time.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
-            menu.set(31, named(Material.EMERALD_BLOCK, "${labels.confirm}: $text")) { answer(it, time.toInstant()) }
+            val name = "${labels.confirm}: $text"
+            menu.set(CONFIRM_SLOT, named(Material.EMERALD_BLOCK, name)) { answer(it, time.toInstant()) }
         }
         draw()
         menu.open(player)
@@ -169,7 +172,7 @@ public class ViewsModule : Module {
             named(Material.ARROW, labels.previous),
             named(Material.ARROW, labels.next),
         )
-        menu.search(49, named(Material.COMPASS, labels.search), labels.search)
+        menu.search(SEARCH_SLOT, named(Material.COMPASS, labels.search), labels.search)
         menu.open(player)
         return menu
     }
@@ -198,14 +201,14 @@ public class ViewsModule : Module {
                     draw()
                 }
                 menu.set(column, named(Material.LIME_DYE, "+ $label", labels.hint), move(size))
-                menu.set(column + 9, named(Material.CLOCK, label))
-                menu.set(column + 18, named(Material.RED_DYE, "- $label", labels.hint), move(-size))
+                menu.set(column + LABEL_ROW, named(Material.CLOCK, label))
+                menu.set(column + MINUS_ROW, named(Material.RED_DYE, "- $label", labels.hint), move(-size))
             }
             if (total >= minimum) {
                 val name = "${labels.confirm}: ${format(total)}"
-                menu.set(31, named(Material.EMERALD_BLOCK, name)) { answer(it, total) }
+                menu.set(CONFIRM_SLOT, named(Material.EMERALD_BLOCK, name)) { answer(it, total) }
             } else {
-                menu.set(31, named(Material.BARRIER, "${labels.minimum}: ${format(minimum)}"))
+                menu.set(CONFIRM_SLOT, named(Material.BARRIER, "${labels.minimum}: ${format(minimum)}"))
             }
         }
         draw()
@@ -241,5 +244,19 @@ public class ViewsModule : Module {
     private fun named(material: Material, name: String, hint: String? = null): ItemStack = item(material) {
         name(name)
         if (hint != null) lore(hint)
+    }
+
+    private companion object {
+        const val YES_SLOT = 11
+        const val NO_SLOT = 15
+        const val SEARCH_SLOT = 49
+        const val CONFIRM_SLOT = 31
+
+        /** How far below its plus button the value and the minus button of a column sit. */
+        const val LABEL_ROW = 9
+        const val MINUS_ROW = 18
+        const val FAST_STEP = 10L
+        val TIME_COLUMNS = listOf(1, 3, 5, 7)
+        val TICKS_COLUMN = listOf(4)
     }
 }

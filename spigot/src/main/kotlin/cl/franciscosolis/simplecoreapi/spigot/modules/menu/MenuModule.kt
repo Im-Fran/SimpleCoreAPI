@@ -49,7 +49,7 @@ public class MenuModule : Module {
      * @throws UnsupportedOperationException for [MenuLayout.FURNACE], which only Paper can lock.
      */
     public fun create(plugin: Plugin, title: String, layout: MenuLayout): Menu = when (layout) {
-        MenuLayout.CHEST -> create(plugin, title, 3)
+        MenuLayout.CHEST -> create(plugin, title, CHEST_ROWS)
         MenuLayout.WORKBENCH -> Menu(plugin, title, 0, InventoryType.WORKBENCH)
         // Spigot backs it with a real furnace that forgets its menu: items could be taken out.
         MenuLayout.FURNACE -> throw UnsupportedOperationException("Furnace menus are only available on Paper")
@@ -71,6 +71,10 @@ public class MenuModule : Module {
     private fun close(player: Player, matches: (Menu) -> Boolean) {
         val menu = player.openInventory.topInventory.holder as? Menu ?: return
         if (matches(menu)) player.closeInventory()
+    }
+
+    private companion object {
+        const val CHEST_ROWS = 3
     }
 
     private inner class MenuListener : Listener {

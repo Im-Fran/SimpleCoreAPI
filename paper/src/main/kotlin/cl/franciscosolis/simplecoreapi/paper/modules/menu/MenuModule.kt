@@ -46,7 +46,7 @@ public class MenuModule : Module {
 
     /** A new menu shaped as [layout], owned by [plugin]. */
     public fun create(plugin: Plugin, title: Component, layout: MenuLayout): Menu = when (layout) {
-        MenuLayout.CHEST -> create(plugin, title, 3)
+        MenuLayout.CHEST -> create(plugin, title, CHEST_ROWS)
         MenuLayout.WORKBENCH -> Menu(plugin, title, 0, InventoryType.WORKBENCH)
         MenuLayout.FURNACE -> Menu(plugin, title, 0, InventoryType.FURNACE)
     }
@@ -74,6 +74,10 @@ public class MenuModule : Module {
     private fun close(player: Player, matches: (Menu) -> Boolean) {
         val menu = player.openInventory.topInventory.holder as? Menu ?: return
         if (matches(menu)) player.closeInventory()
+    }
+
+    private companion object {
+        const val CHEST_ROWS = 3
     }
 
     private inner class MenuListener : Listener {

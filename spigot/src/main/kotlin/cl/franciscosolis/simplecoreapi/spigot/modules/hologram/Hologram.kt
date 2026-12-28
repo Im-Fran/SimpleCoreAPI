@@ -17,6 +17,8 @@ import java.util.UUID
  *
  * Use it from the main thread. Once removed, every call does nothing.
  */
+// The public calls on a hologram plus what the module needs to follow its chunk.
+@Suppress("TooManyFunctions")
 public sealed class Hologram(
     /** The plugin that owns it. */
     public val plugin: Plugin,
@@ -79,7 +81,7 @@ public sealed class Hologram(
     internal abstract fun create(location: Location, setup: (Display) -> Unit): Display
 
     internal fun isAt(world: UUID, chunkX: Int, chunkZ: Int): Boolean =
-        position.world?.uid == world && position.blockX shr 4 == chunkX && position.blockZ shr 4 == chunkZ
+        position.world?.uid == world && chunk() == chunkX to chunkZ
 
     internal fun isIn(world: UUID): Boolean = position.world?.uid == world
 
@@ -104,7 +106,12 @@ public sealed class Hologram(
         entity = null
     }
 
-    private fun isChunkLoaded() = position.world?.isChunkLoaded(position.blockX shr 4, position.blockZ shr 4) == true
+    private fun chunk() = (position.blockX shr CHUNK_BITS) to (position.blockZ shr CHUNK_BITS)
+
+    private fun isChunkLoaded(): Boolean {
+        val (x, z) = chunk()
+        return position.world?.isChunkLoaded(x, z) == true
+    }
 
     private fun setVisible(player: Player, visible: Boolean) {
         if (isRemoved) return
@@ -113,13 +120,16 @@ public sealed class Hologram(
     }
 
     private fun apply(player: Player, entity: Display, visible: Boolean) {
-        if (visible) player.showEntity(SpigotBootstrap.instance, entity) else player.hideEntity(SpigotBootstrap.instance, entity)
+        val plugin = SpigotBootstrap.instance
+        if (visible) player.showEntity(plugin, entity) else player.hideEntity(plugin, entity)
     }
 
     /** The entity, for the subclasses to push their content to. */
     internal val display: Display?
         get() = entity
 }
+
+private const val CHUNK_BITS = 4
 
 /** A floating text, with `§` color codes already applied. `\n` breaks lines. */
 public class TextHologram internal constructor(

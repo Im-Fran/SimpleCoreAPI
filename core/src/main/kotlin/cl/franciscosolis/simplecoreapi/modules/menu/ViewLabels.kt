@@ -1,6 +1,8 @@
 package cl.franciscosolis.simplecoreapi.modules.menu
 
 /** The texts of the ready made views. They are shown as they are. */
+// Named arguments with defaults: callers only pass the texts they change.
+@Suppress("LongParameterList")
 public class ViewLabels(
     public val yes: String = "Yes",
     public val no: String = "No",

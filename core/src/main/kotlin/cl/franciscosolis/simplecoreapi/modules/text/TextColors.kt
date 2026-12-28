@@ -3,6 +3,10 @@ package cl.franciscosolis.simplecoreapi.modules.text
 import kotlin.math.roundToInt
 
 private const val WAVE_SPAN = 5
+private const val RGB_MASK = 0xFFFFFF
+private const val CHANNEL_MASK = 0xFF
+private const val RED_SHIFT = 16
+private const val GREEN_SHIFT = 8
 private const val FADE_SPAN = 10
 private val GRADIENT = Regex(
     "<gradient:(#[0-9a-fA-F]{6}(?::#[0-9a-fA-F]{6})+)>(.*?)</gradient>",
@@ -12,7 +16,7 @@ private val INNER = Regex("&#[0-9a-fA-F]{6}|[&§]([0-9a-fk-orA-FK-OR])|\\{([^{}]
 
 /** The `§x` code of the color [rgb]. */
 public fun hexCode(rgb: Int): String =
-    "§x" + "%06x".format(rgb and 0xFFFFFF).toList().joinToString("") { "§$it" }
+    "§x" + "%06x".format(rgb and RGB_MASK).toList().joinToString("") { "§$it" }
 
 /** [length] colors going evenly through [colors], from the first to the last. */
 public fun gradientColors(length: Int, colors: List<Int>): List<Int> {
@@ -87,8 +91,8 @@ private fun cycle(position: Long, colors: List<Int>, span: Int): Int {
     return mix(colors[from], colors[(from + 1) % colors.size], (at % span).toFloat() / span)
 }
 
-private fun mix(from: Int, to: Int, ratio: Float): Int = listOf(16, 8, 0).fold(0) { rgb, shift ->
-    val a = from shr shift and 0xFF
-    val b = to shr shift and 0xFF
+private fun mix(from: Int, to: Int, ratio: Float): Int = listOf(RED_SHIFT, GREEN_SHIFT, 0).fold(0) { rgb, shift ->
+    val a = from shr shift and CHANNEL_MASK
+    val b = to shr shift and CHANNEL_MASK
     rgb or ((a + (b - a) * ratio).roundToInt() shl shift)
 }

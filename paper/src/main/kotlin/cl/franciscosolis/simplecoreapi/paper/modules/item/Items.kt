@@ -43,7 +43,7 @@ public class ItemBuilder internal constructor(
 
     /** Lore in MiniMessage, one line each. The same care as with [name]. */
     public fun lore(vararg miniMessage: String) {
-        lore(*miniMessage.map(MiniMessage.miniMessage()::deserialize).toTypedArray())
+        meta.lore(miniMessage.map { MiniMessage.miniMessage().deserialize(it).upright() })
     }
 
     /** Adds an enchantment, ignoring the vanilla level limits and compatibility. */

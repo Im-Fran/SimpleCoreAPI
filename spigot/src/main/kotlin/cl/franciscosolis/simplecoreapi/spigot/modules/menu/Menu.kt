@@ -114,8 +114,8 @@ public class Menu internal constructor(
     private var tabButtons: Map<Int, MenuButton> = emptyMap()
 
     /** First slot of the paginated list, and how many it holds. */
-    private val start get() = if (tabList.isEmpty()) 0 else 9
-    private val perPage get() = size - 9 - start
+    private val start get() = if (tabList.isEmpty()) 0 else ROW
+    private val perPage get() = size - ROW - start
 
     override fun getInventory(): Inventory = inventory
 
@@ -243,7 +243,7 @@ public class Menu internal constructor(
      */
     public fun search(slot: Int, item: ItemStack, title: String) {
         check(rows > 1) { "Search needs pagination, which needs at least 2 rows" }
-        require(slot != size - 9 && slot != size - 1) { "Slot $slot belongs to a page button" }
+        require(slot != size - ROW && slot != size - 1) { "Slot $slot belongs to a page button" }
         set(slot, item) { click -> ask(click.player, title) }
     }
 
@@ -275,8 +275,8 @@ public class Menu internal constructor(
         if (previous == null) return null
         return when {
             slot < start -> tabButtons[slot]
-            slot < size - 9 -> visible.getOrNull(page * perPage + slot - start)
-            slot == size - 9 && page > 0 -> previous
+            slot < size - ROW -> visible.getOrNull(page * perPage + slot - start)
+            slot == size - ROW && page > 0 -> previous
             slot == size - 1 && page < pageCount - 1 -> next
             else -> null
         }
@@ -285,7 +285,8 @@ public class Menu internal constructor(
     private fun matching(): List<MenuButton> = if (query.isBlank()) paged else paged.filter { button ->
         val meta = button.item.itemMeta
         val texts = listOfNotNull(meta?.displayName) + meta?.lore.orEmpty()
-        matchesSearch(query, texts.mapNotNull(ChatColor::stripColor) + button.item.type.key.key.let { listOf(it, it.replace('_', ' ')) })
+        val id = button.item.type.key.key
+        matchesSearch(query, texts.mapNotNull(ChatColor::stripColor) + id + id.replace('_', ' '))
     }
 
     private fun ask(player: Player, title: String) {
@@ -307,8 +308,8 @@ public class Menu internal constructor(
 
     /** Called when [player] opens the menu. The task it starts ends by itself once they leave it. */
     internal fun animateFor(player: Player) {
-        val animated = titleRender != null || buttons.values.any { it.render != null } || paged.any { it.render != null }
-        if (!animated || player.uniqueId in tickers) return
+        val buttonsMove = buttons.values.any { it.render != null } || paged.any { it.render != null }
+        if ((titleRender == null && !buttonsMove) || player.uniqueId in tickers) return
         val id = player.uniqueId
         tickers[id] = Bukkit.getScheduler().runTaskTimer(SpigotBootstrap.instance, Runnable {
             if (plugin.isEnabled && player.isOnline && player in inventory.viewers) {
@@ -361,6 +362,9 @@ public class Menu internal constructor(
 
     private companion object {
         const val MAX_QUERY = 64
+
+        /** Slots in a row. */
+        const val ROW = 9
 
         /** Where the tabs go, by how many there are. */
         val TAB_SLOTS = listOf(

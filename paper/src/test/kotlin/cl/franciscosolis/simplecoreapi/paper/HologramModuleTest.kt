@@ -171,7 +171,8 @@ class HologramModuleTest {
         val hologram = module.text(plugin, here, Component.text("x"))
         hologram.hide(player)
 
-        server.pluginManager.callEvent(PlayerQuitEvent(player, Component.empty(), PlayerQuitEvent.QuitReason.DISCONNECTED))
+        val reason = PlayerQuitEvent.QuitReason.DISCONNECTED
+        server.pluginManager.callEvent(PlayerQuitEvent(player, Component.empty(), reason))
         unload()
         load()
 
@@ -181,12 +182,14 @@ class HologramModuleTest {
     @Test
     fun `one that fails to spawn is not left behind`() {
         var fail = true
-        val broken = Proxy.newProxyInstance(World::class.java.classLoader, arrayOf(World::class.java)) { _, method, args ->
+        val loader = World::class.java.classLoader
+        val broken = Proxy.newProxyInstance(loader, arrayOf(World::class.java)) { _, method, args ->
             check(!(fail && method.name == "spawn")) { "spawn refused" }
             method.invoke(world, *(args ?: emptyArray()))
         } as World
 
-        assertFailsWith<IllegalStateException> { module.text(plugin, Location(broken, 1.0, 5.0, 1.0), Component.text("x")) }
+        val there = Location(broken, 1.0, 5.0, 1.0)
+        assertFailsWith<IllegalStateException> { module.text(plugin, there, Component.text("x")) }
         fail = false
         load()
 
@@ -195,6 +198,7 @@ class HologramModuleTest {
 
     @Test
     fun `a location needs a world`() {
-        assertFailsWith<IllegalArgumentException> { module.text(plugin, Location(null, 0.0, 0.0, 0.0), Component.text("x")) }
+        val nowhere = Location(null, 0.0, 0.0, 0.0)
+        assertFailsWith<IllegalArgumentException> { module.text(plugin, nowhere, Component.text("x")) }
     }
 }

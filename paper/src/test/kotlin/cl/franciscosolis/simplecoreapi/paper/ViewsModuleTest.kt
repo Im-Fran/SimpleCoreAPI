@@ -53,7 +53,7 @@ class ViewsModuleTest {
 
     // Clicks land before the menu closes on the next tick, as a fast player's would.
     private fun Menu.click(slot: Int, type: ClickType = ClickType.LEFT) {
-        if (player.openInventory.topInventory?.holder !== this) tick()
+        if (player !in inventory.viewers) tick()
         val event = InventoryClickEvent(
             player.openInventory,
             InventoryType.SlotType.CONTAINER,
@@ -79,13 +79,14 @@ class ViewsModuleTest {
 
     @Test
     fun `the view is already closed when the callback runs, so it can open something else`() {
-        var open: Any? = "not called"
-        val menu = views.confirm(plugin, player, title) { open = player.openInventory.topInventory?.holder }
+        var watching: Boolean? = null
+        lateinit var menu: Menu
+        menu = views.confirm(plugin, player, title) { watching = player in menu.inventory.viewers }
 
         menu.click(11)
         tick()
 
-        assertEquals(false, open === menu || open == "not called")
+        assertEquals(false, watching)
     }
 
     @Test
