@@ -122,6 +122,9 @@ public class Menu internal constructor(
     /** Whether a row stays empty between the list and the page buttons, as the ready made pickers do. */
     internal var spacedList = false
 
+    /** The title while there is a search, for the menus that show it. */
+    internal var searchTitle: ((String) -> String)? = null
+
     /** First slot of the paginated list, the one after its last, and how many it holds. */
     private val start get() = if (tabList.isEmpty()) 0 else ROW
     private val end get() = size - if (spacedList) 2 * ROW else ROW
@@ -294,7 +297,11 @@ public class Menu internal constructor(
 
     /** Opens the menu on the next tick, so it is safe to call from a button. */
     public fun open(player: Player) {
-        onNextTick { if (plugin.isEnabled) player.openInventory(inventory) }
+        onNextTick {
+            if (!plugin.isEnabled) return@onNextTick
+            player.openInventory(inventory)
+            showSearch(player)
+        }
     }
 
     /** Closes this menu on the next tick, if [player] is looking at it. Safe to call from a button. */
@@ -391,6 +398,11 @@ public class Menu internal constructor(
 
     private fun onNextTick(action: () -> Unit) {
         Bukkit.getScheduler().runTask(SpigotBootstrap.instance, Runnable(action))
+    }
+
+    private fun showSearch(player: Player) {
+        val title = searchTitle?.takeIf { query.isNotBlank() } ?: return
+        player.openInventory.setTitle(title(query))
     }
 
     private companion object {

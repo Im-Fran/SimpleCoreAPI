@@ -116,7 +116,7 @@ public class ViewsModule : Module {
                     Choice(icon, categoryName(category), materials)
                 }
             fun offer(selected: Choice) {
-                val icon = named(selected.icon, "$categoryButton: ${selected.name}")
+                val icon = named(selected.icon, "$categoryButton: ${selected.name}", labels.categoryHint)
                 menu.set(CATEGORY_SLOT, icon) { click ->
                     chooser(plugin, click.player, categoryButton, backName, choices, selected) { chosen ->
                         if (chosen != null) {
@@ -255,13 +255,14 @@ public class ViewsModule : Module {
         val menu = menu(plugin, title, 6)
         val answer = once(player, callback)
         menu.spacedList = true
+        menu.searchTitle = { "$title: $it" }
         fill(
             menu,
             { value, icon -> MenuButton(icon) { answer(it, value) } },
-            head(Heads.BACKWARD, labels.previous),
-            head(Heads.FORWARD, labels.next),
+            head(Heads.BACKWARD, labels.previous, labels.previousHint),
+            head(Heads.FORWARD, labels.next, labels.nextHint),
         )
-        menu.search(SEARCH_SLOT, named(Material.COMPASS, labels.search), labels.search)
+        menu.search(SEARCH_SLOT, named(Material.COMPASS, labels.search, labels.searchHint), labels.search)
         menu.open(player)
         return menu
     }
@@ -330,9 +331,10 @@ public class ViewsModule : Module {
         }
     }
 
-    private fun head(texture: String, name: String): ItemStack = item(Material.PLAYER_HEAD) {
+    private fun head(texture: String, name: String, hint: String? = null): ItemStack = item(Material.PLAYER_HEAD) {
         texture(texture)
         name(name)
+        if (hint != null) lore(hint)
     }
 
     private fun named(material: Material, name: String, hint: String? = null): ItemStack = item(material) {

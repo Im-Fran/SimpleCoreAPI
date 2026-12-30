@@ -119,6 +119,9 @@ public class Menu internal constructor(
     /** Whether a row stays empty between the list and the page buttons, as the ready made pickers do. */
     internal var spacedList = false
 
+    /** The title while there is a search, for the menus that show it. */
+    internal var searchTitle: ((String) -> Component)? = null
+
     /** First slot of the paginated list, the one after its last, and how many it holds. */
     private val start get() = if (tabList.isEmpty()) 0 else ROW
     private val end get() = size - if (spacedList) 2 * ROW else ROW
@@ -291,7 +294,11 @@ public class Menu internal constructor(
 
     /** Opens the menu on the next tick, so it is safe to call from a button. */
     public fun open(player: Player) {
-        onNextTick(player) { if (plugin.isEnabled) player.openInventory(inventory) }
+        onNextTick(player) {
+            if (!plugin.isEnabled) return@onNextTick
+            player.openInventory(inventory)
+            showSearch(player)
+        }
     }
 
     /** Closes this menu on the next tick, if [player] is looking at it. Safe to call from a button. */
@@ -366,12 +373,7 @@ public class Menu internal constructor(
         }
         val render = titleRender ?: return
         runCatching {
-            val legacy = LegacyComponentSerializer.builder()
-                .character('§')
-                .hexColors()
-                .useUnusualXRepeatedCharacterHexFormat()
-                .build()
-            val title = legacy.serialize(render(clock() / titlePeriod))
+            val title = LEGACY.serialize(render(clock() / titlePeriod))
             if (player.openInventory.title != title) player.openInventory.setTitle(title)
         }.onFailure {
             titleRender = null
@@ -403,8 +405,20 @@ public class Menu internal constructor(
         player.scheduler.run(hostPlugin(), { action() }, null)
     }
 
+    // The query is what a player typed: the titles built with it take it as plain text.
+    private fun showSearch(player: Player) {
+        val title = searchTitle?.takeIf { query.isNotBlank() } ?: return
+        player.openInventory.setTitle(LEGACY.serialize(title(query)))
+    }
+
     private companion object {
         const val MAX_QUERY = 64
+
+        val LEGACY = LegacyComponentSerializer.builder()
+            .character('§')
+            .hexColors()
+            .useUnusualXRepeatedCharacterHexFormat()
+            .build()
 
         /** Slots in a row. */
         const val ROW = 9

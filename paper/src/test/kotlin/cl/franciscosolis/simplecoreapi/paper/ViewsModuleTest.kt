@@ -3,9 +3,11 @@ package cl.franciscosolis.simplecoreapi.paper
 import cl.franciscosolis.simplecoreapi.module.ModuleManager
 import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.modules.item.MaterialCategory
+import cl.franciscosolis.simplecoreapi.modules.menu.ViewLabels
 import cl.franciscosolis.simplecoreapi.paper.modules.menu.Menu
 import cl.franciscosolis.simplecoreapi.paper.modules.views.ViewsModule
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Material
 import org.bukkit.entity.EntityType
 import org.bukkit.event.inventory.ClickType
@@ -217,6 +219,36 @@ class ViewsModuleTest {
         assertEquals(Material.COMPASS, type(49))
         assertEquals(Material.CHEST, type(50))
         assertEquals(Material.PLAYER_HEAD, type(53))
+    }
+
+    private fun Menu.lore(slot: Int) = inventory.getItem(slot)?.itemMeta?.lore().orEmpty()
+        .map { PlainTextComponentSerializer.plainText().serialize(it) }
+
+    @Test
+    fun `the buttons of the picker explain what they do`() {
+        val menu = views.pickMaterial(plugin, player, title) {}
+        val labels = ViewLabels()
+
+        assertEquals(listOf(labels.searchHint), menu.lore(49))
+        assertEquals(listOf(labels.categoryHint), menu.lore(50))
+        assertEquals(listOf(labels.nextHint), menu.lore(53))
+        menu.click(53)
+        assertEquals(listOf(labels.previousHint), menu.lore(45))
+    }
+
+    @Test
+    fun `the title shows the active search, until it is cleared`() {
+        val menu = views.pickMaterial(plugin, player, title) {}
+        tick()
+        fun reopen(query: String): String {
+            menu.filter(query)
+            menu.open(player)
+            tick()
+            return player.openInventory.title
+        }
+
+        assertEquals("t: apple", reopen("apple"))
+        assertEquals("t", reopen(""))
     }
 
     @Test
