@@ -4,12 +4,15 @@ import cl.franciscosolis.simplecoreapi.module.Module
 import cl.franciscosolis.simplecoreapi.paper.hostPlugin
 import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.modules.menu.ViewLabels
+import cl.franciscosolis.simplecoreapi.modules.item.MaterialCategory
+import cl.franciscosolis.simplecoreapi.modules.item.Heads
 import cl.franciscosolis.simplecoreapi.modules.menu.stepped
 import cl.franciscosolis.simplecoreapi.paper.modules.item.item
 import cl.franciscosolis.simplecoreapi.paper.modules.menu.Menu
 import cl.franciscosolis.simplecoreapi.paper.modules.menu.MenuButton
 import cl.franciscosolis.simplecoreapi.paper.modules.menu.MenuClick
 import cl.franciscosolis.simplecoreapi.paper.modules.menu.MenuModule
+import cl.franciscosolis.simplecoreapi.paper.modules.menu.MenuTab
 import net.kyori.adventure.text.Component
 import org.bukkit.Material
 import org.bukkit.entity.EntityType
@@ -55,7 +58,7 @@ public class ViewsModule : Module {
         return menu
     }
 
-    /** Every material that exists as an item and passes [filter], with a search button. */
+    /** Every material that exists as an item and passes [filter], with every category. */
     public fun pickMaterial(
         plugin: Plugin,
         player: Player,
@@ -63,11 +66,51 @@ public class ViewsModule : Module {
         filter: (Material) -> Boolean = { true },
         labels: ViewLabels = ViewLabels(),
         callback: (Material) -> Unit,
+    ): Menu = pickMaterial(
+        plugin, player, title, MaterialCategory.entries.toSet(), filter, labels, callback = callback,
+    )
+
+    /**
+     * The materials of [categories] that pass [filter], with a search button. Several categories get
+     * a tab each, named by [categoryName], after one with all of them, named [allName]; a single one
+     * has no tabs. Asking for every category also offers the materials that are in none.
+     */
+    public fun pickMaterial(
+        plugin: Plugin,
+        player: Player,
+        title: Component,
+        categories: Set<MaterialCategory>,
+        filter: (Material) -> Boolean = { true },
+        labels: ViewLabels = ViewLabels(),
+        categoryName: (MaterialCategory) -> String = { it.label },
+        allName: String = "All",
+        callback: (Material) -> Unit,
     ): Menu {
-        val materials = Material.entries.filter {
+        require(categories.isNotEmpty()) { "There is at least one category" }
+        val items = Material.entries.filter {
             !it.name.startsWith("LEGACY_") && !it.isAir && it.isItem && filter(it)
         }
-        return pick(plugin, player, title, labels, materials.map { it to ItemStack(it) }, callback)
+        val byKey = items.associateBy { it.key.key }
+        val listed = categories.sorted().map { it to it.materials.mapNotNull(byKey::get) }
+        val all = if (categories.size == MaterialCategory.entries.size) {
+            items
+        } else {
+            val keys = categories.flatMapTo(HashSet()) { it.materials }
+            items.filter { it.key.key in keys }
+        }
+        return pick(plugin, player, title, labels, callback) { menu, button, previous, next ->
+            fun buttons(materials: List<Material>) = materials.map { button(it, ItemStack(it)) }
+            if (categories.size == 1 || all.isEmpty()) {
+                val materials = if (categories.size == 1) listed.single().second else all
+                menu.paginate(buttons(materials), previous, next)
+            } else {
+                val tabs = listed.filter { it.second.isNotEmpty() }.map { (category, materials) ->
+                    val icon = checkNotNull(Material.matchMaterial(category.icon)) { category.icon }
+                    MenuTab(named(icon, categoryName(category)), buttons(materials))
+                }
+                menu.tabs(listOf(MenuTab(named(Material.CHEST, allName), buttons(all))) + tabs, previous, next)
+            }
+        }
     }
 
     /** Every entity that has a spawn egg and passes [filter], with a search button. */
@@ -82,7 +125,9 @@ public class ViewsModule : Module {
         val entities = EntityType.entries.filter { it != EntityType.UNKNOWN && filter(it) }.mapNotNull { type ->
             Material.matchMaterial("${type.key.key}_spawn_egg")?.let { type to ItemStack(it) }
         }
-        return pick(plugin, player, title, labels, entities, callback)
+        return pick(plugin, player, title, labels, callback) { menu, button, previous, next ->
+            menu.paginate(entities.map { (type, icon) -> button(type, icon) }, previous, next)
+        }
     }
 
     /** A length of time, to the second. It cannot be confirmed under [minimum]. */
@@ -157,20 +202,22 @@ public class ViewsModule : Module {
         return menu
     }
 
+    /** A menu of 6 rows with search, which [fill] gives its list of choices. */
     private fun <T> pick(
         plugin: Plugin,
         player: Player,
         title: Component,
         labels: ViewLabels,
-        choices: List<Pair<T, ItemStack>>,
         callback: (T) -> Unit,
+        fill: (Menu, button: (T, ItemStack) -> MenuButton, previous: ItemStack, next: ItemStack) -> Unit,
     ): Menu {
         val menu = menu(plugin, title, 6)
         val answer = once(player, callback)
-        menu.paginate(
-            choices.map { (value, icon) -> MenuButton(icon) { answer(it, value) } },
-            named(Material.ARROW, labels.previous),
-            named(Material.ARROW, labels.next),
+        fill(
+            menu,
+            { value, icon -> MenuButton(icon) { answer(it, value) } },
+            head(Heads.BACKWARD, labels.previous),
+            head(Heads.FORWARD, labels.next),
         )
         menu.search(SEARCH_SLOT, named(Material.COMPASS, labels.search), Component.text(labels.search))
         menu.open(player)
@@ -239,6 +286,11 @@ public class ViewsModule : Module {
             }
             player.scheduler.run(hostPlugin(), { run() }, null)
         }
+    }
+
+    private fun head(texture: String, name: String): ItemStack = item(Material.PLAYER_HEAD) {
+        texture(texture)
+        name(Component.text(name))
     }
 
     private fun named(material: Material, name: String, hint: String? = null): ItemStack = item(material) {

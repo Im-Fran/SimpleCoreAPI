@@ -2,6 +2,7 @@ package cl.franciscosolis.simplecoreapi.paper
 
 import cl.franciscosolis.simplecoreapi.module.ModuleManager
 import cl.franciscosolis.simplecoreapi.module.requireModule
+import cl.franciscosolis.simplecoreapi.modules.item.MaterialCategory
 import cl.franciscosolis.simplecoreapi.paper.modules.menu.Menu
 import cl.franciscosolis.simplecoreapi.paper.modules.views.ViewsModule
 import net.kyori.adventure.text.Component
@@ -22,6 +23,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -107,11 +110,74 @@ class ViewsModuleTest {
             picked = it
         }
 
-        assertEquals((1..16).count(), (0 until 45).count { menu.inventory.getItem(it) != null })
-        val first = menu.inventory.getItem(0)!!.type
-        menu.click(0)
+        assertEquals(16, (9 until 45).count { menu.inventory.getItem(it) != null })
+        val first = menu.inventory.getItem(9)!!.type
+        menu.click(9)
         tick()
         assertEquals(first, picked)
+    }
+
+    private fun Menu.listed(from: Int = 9) = (from until 45).mapNotNull { inventory.getItem(it)?.type }
+
+    private val food = setOf(MaterialCategory.FOOD_AND_DRINKS)
+    private val combatAndFood = setOf(MaterialCategory.FOOD_AND_DRINKS, MaterialCategory.COMBAT)
+
+    @Test
+    fun `one category has no tabs`() {
+        var picked: Material? = null
+        val menu = views.pickMaterial(plugin, player, title, food) { picked = it }
+
+        val first = menu.inventory.getItem(0)!!.type
+        assertTrue(first.key.key in MaterialCategory.FOOD_AND_DRINKS.materials)
+        menu.click(0)
+        tick()
+
+        assertEquals(first, picked)
+    }
+
+    @Test
+    fun `several categories open on All, with a tab for each`() {
+        val wanted = setOf(Material.APPLE, Material.IRON_SWORD, Material.STONE)
+        val menu = views.pickMaterial(plugin, player, title, combatAndFood, { it in wanted }) {}
+
+        assertEquals(setOf(Material.APPLE, Material.IRON_SWORD), menu.listed().toSet())
+        assertEquals(
+            listOf(Material.CHEST, Material.NETHERITE_SWORD, Material.GOLDEN_APPLE),
+            (0 until 9).mapNotNull { menu.inventory.getItem(it)?.type },
+        )
+    }
+
+    @Test
+    fun `every category also offers the materials of no tab`() {
+        val every = MaterialCategory.entries.toSet()
+        val menu = views.pickMaterial(plugin, player, title, every, { it == Material.COMMAND_BLOCK }) {}
+
+        assertEquals(listOf(Material.COMMAND_BLOCK), menu.listed())
+    }
+
+    @Test
+    fun `a filter that rejects everything opens an empty menu`() {
+        val menu = views.pickMaterial(plugin, player, title, combatAndFood, { false }) {}
+
+        assertEquals(emptyList(), menu.listed(from = 0))
+    }
+
+    @Test
+    fun `the search survives a tab change`() {
+        val menu = views.pickMaterial(plugin, player, title, combatAndFood) {}
+        menu.filter("apple")
+
+        menu.click(4) // All, Combat, Food
+        assertEquals(emptyList(), menu.listed())
+        assertEquals(0, menu.page)
+        menu.click(5)
+
+        assertTrue(Material.APPLE in menu.listed())
+    }
+
+    @Test
+    fun `a picker needs a category`() {
+        assertFailsWith<IllegalArgumentException> { views.pickMaterial(plugin, player, title, emptySet()) {} }
     }
 
     @Test
