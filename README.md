@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🧩 SimpleCoreAPI
+<h1><img src="docs/assets/simplecoreapi-github-readme.png" alt="SimpleCoreAPI" width="100%"></h1>
 
 **A modular Kotlin API for building Minecraft plugins on Paper, Spigot, BungeeCord and Velocity — without shipping the same library inside every plugin.**
 
