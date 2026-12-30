@@ -1,5 +1,8 @@
 package cl.franciscosolis.simplecoreapi.spigot.modules.menu
 
+import cl.franciscosolis.simplecoreapi.modules.item.Heads
+import cl.franciscosolis.simplecoreapi.spigot.modules.item.item
+import org.bukkit.Material
 import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.modules.dialog.FormField
 import cl.franciscosolis.simplecoreapi.modules.menu.matchesSearch
@@ -111,11 +114,24 @@ public class Menu internal constructor(
 
     private var tabList: List<MenuTab> = emptyList()
     private var selected = 0
+
+    /** First tab of the row, when they do not all fit. */
+    private var tabOffset = 0
     private var tabButtons: Map<Int, MenuButton> = emptyMap()
 
-    /** First slot of the paginated list, and how many it holds. */
+    /**
+     * Whether this is a ready made picker: a row stays empty under its list, and its page and search
+     * buttons have shortcuts.
+     */
+    internal var picker = false
+
+    /** The title of a picker, which changes with its search and page. */
+    internal var pickerTitle: ((query: String, page: Int, pages: Int) -> String)? = null
+
+    /** First slot of the paginated list, the one after its last, and how many it holds. */
     private val start get() = if (tabList.isEmpty()) 0 else ROW
-    private val perPage get() = size - ROW - start
+    private val end get() = size - if (picker) 2 * ROW else ROW
+    private val perPage get() = end - start
 
     override fun getInventory(): Inventory = inventory
 
@@ -139,6 +155,7 @@ public class Menu internal constructor(
         set(value) {
             field = value.coerceIn(0, pageCount - 1)
             refresh()
+            retitle()
         }
 
     /** Number of pages, at least 1. */
@@ -196,29 +213,52 @@ public class Menu internal constructor(
     }
 
     /**
-     * Like [paginate], with up to 7 tabs centered on the first row that choose which buttons are
-     * listed. The first one starts selected. Needs a chest of at least 3 rows.
+     * Like [paginate], with tabs on the first row that choose which buttons are listed. The first
+     * one starts selected. Up to 7 are centered; with more, the row shows 7 of them and the heads on
+     * its ends move it, named as [previousItem] and [nextItem]. Needs a chest of at least 3 rows.
      */
     public fun tabs(tabs: List<MenuTab>, previousItem: ItemStack, nextItem: ItemStack) {
         check(rows > 2) { "Tabs need a chest of at least 3 rows" }
-        require(tabs.size in 1..TAB_SLOTS.size) { "There are 1 to 7 tabs, not ${tabs.size}" }
+        require(tabs.isNotEmpty()) { "There is at least one tab" }
         tabList = tabs.toList()
         selected = 0
-        drawTabs()
+        tabOffset = 0
+        drawTabs(previousItem, nextItem)
         list(tabList[0].buttons, previousItem, nextItem)
     }
 
-    private fun drawTabs() {
-        tabButtons = TAB_SLOTS[tabList.size - 1].zip(tabList.indices).associate { (slot, index) ->
+    private fun drawTabs(previousItem: ItemStack, nextItem: ItemStack) {
+        val shown = minOf(tabList.size, TAB_SLOTS.size)
+        val row = TAB_SLOTS[shown - 1].withIndex().associate { (position, slot) ->
+            val index = tabOffset + position
             val icon = tabList[index].icon.clone()
             if (index == selected) icon.itemMeta = icon.itemMeta?.apply { setEnchantmentGlintOverride(true) }
-            slot to MenuButton(icon) { select(index) }
+            slot to MenuButton(icon) { select(index, previousItem, nextItem) }
+        }.toMutableMap()
+        if (tabOffset > 0) row[0] = arrow(Heads.BACKWARD, previousItem) { scroll(-1, previousItem, nextItem) }
+        if (tabOffset + shown < tabList.size) {
+            row[ROW - 1] = arrow(Heads.FORWARD, nextItem) { scroll(1, previousItem, nextItem) }
         }
+        tabButtons = row
     }
 
-    private fun select(index: Int) {
+    private fun scroll(by: Int, previousItem: ItemStack, nextItem: ItemStack) {
+        tabOffset += by
+        drawTabs(previousItem, nextItem)
+        refresh()
+    }
+
+    private fun arrow(head: String, named: ItemStack, action: () -> Unit): MenuButton {
+        val item = item(Material.PLAYER_HEAD) {
+            texture(head)
+            named.itemMeta?.displayName?.takeIf { it.isNotEmpty() }?.let { name(it) }
+        }
+        return MenuButton(item) { action() }
+    }
+
+    private fun select(index: Int, previousItem: ItemStack, nextItem: ItemStack) {
         selected = index
-        drawTabs()
+        drawTabs(previousItem, nextItem)
         paged = tabList[index].buttons.toList()
         visible = matching()
         page = 0
@@ -227,8 +267,8 @@ public class Menu internal constructor(
 
     private fun list(buttons: List<MenuButton>, previousItem: ItemStack, nextItem: ItemStack) {
         paged = buttons.toList()
-        previous = MenuButton(previousItem) { page-- }
-        next = MenuButton(nextItem) { page++ }
+        previous = MenuButton(previousItem) { turn(-1, it.type) }
+        next = MenuButton(nextItem) { turn(1, it.type) }
         visible = matching()
         page = page
         animateViewers()
@@ -244,7 +284,10 @@ public class Menu internal constructor(
     public fun search(slot: Int, item: ItemStack, title: String) {
         check(rows > 1) { "Search needs pagination, which needs at least 2 rows" }
         require(slot != size - ROW && slot != size - 1) { "Slot $slot belongs to a page button" }
-        set(slot, item) { click -> ask(click.player, title) }
+        set(slot, item) { click ->
+            val clear = picker && (click.type == ClickType.DROP || click.type == ClickType.CONTROL_DROP)
+            if (clear) filter("") else ask(click.player, title)
+        }
     }
 
     /** Applies the search for [text] and goes back to the first page. */
@@ -261,7 +304,11 @@ public class Menu internal constructor(
 
     /** Opens the menu on the next tick, so it is safe to call from a button. */
     public fun open(player: Player) {
-        onNextTick { if (plugin.isEnabled) player.openInventory(inventory) }
+        onNextTick {
+            if (!plugin.isEnabled) return@onNextTick
+            player.openInventory(inventory)
+            showTitle(player)
+        }
     }
 
     /** Closes this menu on the next tick, if [player] is looking at it. Safe to call from a button. */
@@ -275,7 +322,7 @@ public class Menu internal constructor(
         if (previous == null) return null
         return when {
             slot < start -> tabButtons[slot]
-            slot < size - ROW -> visible.getOrNull(page * perPage + slot - start)
+            slot < end -> visible.getOrNull(page * perPage + slot - start)
             slot == size - ROW && page > 0 -> previous
             slot == size - 1 && page < pageCount - 1 -> next
             else -> null
@@ -360,8 +407,36 @@ public class Menu internal constructor(
         Bukkit.getScheduler().runTask(SpigotBootstrap.instance, Runnable(action))
     }
 
+    // The query is what a player typed: the titles built with it take it as plain text.
+    private fun showTitle(player: Player) {
+        val render = pickerTitle ?: return
+        val title = render(query, page + 1, pageCount)
+        if (player.openInventory.title != title) player.openInventory.setTitle(title)
+    }
+
+    /** Brings the title of whoever is looking up to date, on the next tick as it may be in a click. */
+    private fun retitle() {
+        if (pickerTitle == null) return
+        inventory.viewers.filterIsInstance<Player>().forEach { player ->
+            onNextTick { if (player.openInventory.topInventory.holder === this) showTitle(player) }
+        }
+    }
+
+    /** A click on a page button, [direction] -1 or 1. */
+    private fun turn(direction: Int, type: ClickType) {
+        page = when {
+            !picker -> page + direction
+            type == ClickType.DROP || type == ClickType.CONTROL_DROP -> if (direction < 0) 0 else pageCount - 1
+            type == ClickType.SHIFT_RIGHT -> page + direction * TEN_PAGES
+            type == ClickType.RIGHT -> page + direction * FIVE_PAGES
+            else -> page + direction
+        }
+    }
+
     private companion object {
         const val MAX_QUERY = 64
+        const val FIVE_PAGES = 5
+        const val TEN_PAGES = 10
 
         /** Slots in a row. */
         const val ROW = 9

@@ -4,13 +4,18 @@ import cl.franciscosolis.simplecoreapi.module.Module
 import cl.franciscosolis.simplecoreapi.paper.hostPlugin
 import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.modules.menu.ViewLabels
+import cl.franciscosolis.simplecoreapi.modules.item.MaterialCategory
+import cl.franciscosolis.simplecoreapi.modules.item.Heads
 import cl.franciscosolis.simplecoreapi.modules.menu.stepped
+import cl.franciscosolis.simplecoreapi.modules.menu.titleSuffix
 import cl.franciscosolis.simplecoreapi.paper.modules.item.item
 import cl.franciscosolis.simplecoreapi.paper.modules.menu.Menu
 import cl.franciscosolis.simplecoreapi.paper.modules.menu.MenuButton
 import cl.franciscosolis.simplecoreapi.paper.modules.menu.MenuClick
 import cl.franciscosolis.simplecoreapi.paper.modules.menu.MenuModule
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.format.TextDecoration
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Material
 import org.bukkit.entity.EntityType
 import org.bukkit.entity.Player
@@ -55,7 +60,7 @@ public class ViewsModule : Module {
         return menu
     }
 
-    /** Every material that exists as an item and passes [filter], with a search button. */
+    /** Every material that exists as an item and passes [filter], with every category. */
     public fun pickMaterial(
         plugin: Plugin,
         player: Player,
@@ -63,11 +68,93 @@ public class ViewsModule : Module {
         filter: (Material) -> Boolean = { true },
         labels: ViewLabels = ViewLabels(),
         callback: (Material) -> Unit,
+    ): Menu = pickMaterial(
+        plugin, player, title, MaterialCategory.entries.toSet(), filter, labels, callback = callback,
+    )
+
+    /**
+     * The materials of [categories] that pass [filter], with a search button. With several
+     * categories, another button named [categoryButton] opens a menu to see only one of them, named
+     * by [categoryName], or all of them again, named [allName]; [backName] leaves that menu without
+     * choosing. Asking for every category also offers the materials that are in none.
+     */
+    public fun pickMaterial(
+        plugin: Plugin,
+        player: Player,
+        title: Component,
+        categories: Set<MaterialCategory>,
+        filter: (Material) -> Boolean = { true },
+        labels: ViewLabels = ViewLabels(),
+        categoryName: (MaterialCategory) -> String = { it.label },
+        allName: String = "All",
+        categoryButton: String = "Category",
+        backName: String = "Back",
+        callback: (Material) -> Unit,
     ): Menu {
-        val materials = Material.entries.filter {
+        require(categories.isNotEmpty()) { "There is at least one category" }
+        val items = Material.entries.filter {
             !it.name.startsWith("LEGACY_") && !it.isAir && it.isItem && filter(it)
         }
-        return pick(plugin, player, title, labels, materials.map { it to ItemStack(it) }, callback)
+        val byKey = items.associateBy { it.key.key }
+        val listed = categories.sorted().map { it to it.materials.mapNotNull(byKey::get) }
+        val all = if (categories.size == MaterialCategory.entries.size) {
+            items
+        } else {
+            val keys = categories.flatMapTo(HashSet()) { it.materials }
+            items.filter { it.key.key in keys }
+        }
+        return pick(plugin, player, title, labels, callback) { menu, button, previous, next ->
+            fun show(materials: List<Material>) {
+                menu.paginate(materials.map { button(it, ItemStack(it)) }, previous, next)
+                menu.page = 0
+            }
+            if (categories.size == 1) {
+                show(listed.single().second)
+                return@pick
+            }
+            show(all)
+            val choices = listOf(Choice(Material.CHEST, allName, all)) +
+                listed.filter { it.second.isNotEmpty() }.map { (category, materials) ->
+                    val icon = checkNotNull(Material.matchMaterial(category.icon)) { category.icon }
+                    Choice(icon, categoryName(category), materials)
+                }
+            fun offer(selected: Choice) {
+                val icon = named(selected.icon, "$categoryButton: ${selected.name}", labels.categoryHint)
+                menu.set(CATEGORY_SLOT, icon) { click ->
+                    chooser(plugin, click.player, categoryButton, backName, choices, selected) { chosen ->
+                        if (chosen != null) {
+                            show(chosen.materials)
+                            offer(chosen)
+                        }
+                        menu.open(click.player)
+                    }
+                }
+            }
+            if (all.isNotEmpty()) offer(choices.first())
+        }
+    }
+
+    /** A category the material picker can be limited to, or all of them. */
+    private class Choice(val icon: Material, val name: String, val materials: List<Material>)
+
+    /** The menu of the categories: all of them on top, the others below. [chosen] gets `null` on back. */
+    private fun chooser(
+        plugin: Plugin,
+        player: Player,
+        title: String,
+        backName: String,
+        choices: List<Choice>,
+        selected: Choice,
+        chosen: (Choice?) -> Unit,
+    ) {
+        val menu = menu(plugin, Component.text(title), CHOOSER_ROWS)
+        (listOf(MIDDLE) + CHOOSER_SLOTS).zip(choices).forEach { (slot, choice) ->
+            val icon = named(choice.icon, choice.name)
+            if (choice === selected) icon.itemMeta = icon.itemMeta?.apply { setEnchantmentGlintOverride(true) }
+            menu.set(slot, icon) { chosen(choice) }
+        }
+        menu.set(BACK_SLOT, head(Heads.BACKWARD, backName)) { chosen(null) }
+        menu.open(player)
     }
 
     /** Every entity that has a spawn egg and passes [filter], with a search button. */
@@ -82,7 +169,9 @@ public class ViewsModule : Module {
         val entities = EntityType.entries.filter { it != EntityType.UNKNOWN && filter(it) }.mapNotNull { type ->
             Material.matchMaterial("${type.key.key}_spawn_egg")?.let { type to ItemStack(it) }
         }
-        return pick(plugin, player, title, labels, entities, callback)
+        return pick(plugin, player, title, labels, callback) { menu, button, previous, next ->
+            menu.paginate(entities.map { (type, icon) -> button(type, icon) }, previous, next)
+        }
     }
 
     /** A length of time, to the second. It cannot be confirmed under [minimum]. */
@@ -144,9 +233,9 @@ public class ViewsModule : Module {
                     time = time.plus(if (it.type.isShiftClick) amount * FAST_STEP else amount, unit)
                     draw()
                 }
-                menu.set(column, named(Material.LIME_DYE, "+ $label", labels.hint), move(1))
+                menu.set(column, named(Material.LIME_DYE, "+ $label", listOf(labels.hint)), move(1))
                 menu.set(column + LABEL_ROW, named(Material.PAPER, "$label: ${value()}"))
-                menu.set(column + MINUS_ROW, named(Material.RED_DYE, "- $label", labels.hint), move(-1))
+                menu.set(column + MINUS_ROW, named(Material.RED_DYE, "- $label", listOf(labels.hint)), move(-1))
             }
             val text = time.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
             val name = "${labels.confirm}: $text"
@@ -157,22 +246,30 @@ public class ViewsModule : Module {
         return menu
     }
 
+    /** A menu of 6 rows with search, which [fill] gives its list of choices. */
     private fun <T> pick(
         plugin: Plugin,
         player: Player,
         title: Component,
         labels: ViewLabels,
-        choices: List<Pair<T, ItemStack>>,
         callback: (T) -> Unit,
+        fill: (Menu, button: (T, ItemStack) -> MenuButton, previous: ItemStack, next: ItemStack) -> Unit,
     ): Menu {
         val menu = menu(plugin, title, 6)
         val answer = once(player, callback)
-        menu.paginate(
-            choices.map { (value, icon) -> MenuButton(icon) { answer(it, value) } },
-            named(Material.ARROW, labels.previous),
-            named(Material.ARROW, labels.next),
+        menu.picker = true
+        val plain = PlainTextComponentSerializer.plainText().serialize(title)
+        menu.pickerTitle = { query, page, pages ->
+            title.append(Component.text(titleSuffix(plain, query, labels.pages(page, pages))))
+        }
+        fill(
+            menu,
+            { value, icon -> MenuButton(icon) { answer(it, value) } },
+            head(Heads.BACKWARD, labels.previous, labels.previousHint),
+            head(Heads.FORWARD, labels.next, labels.nextHint),
         )
-        menu.search(SEARCH_SLOT, named(Material.COMPASS, labels.search), Component.text(labels.search))
+        val compass = named(Material.COMPASS, labels.search, labels.searchHint)
+            menu.search(SEARCH_SLOT, compass, Component.text(labels.search))
         menu.open(player)
         return menu
     }
@@ -200,9 +297,9 @@ public class ViewsModule : Module {
                     total = stepped(total, delta, it.type.isShiftClick)
                     draw()
                 }
-                menu.set(column, named(Material.LIME_DYE, "+ $label", labels.hint), move(size))
+                menu.set(column, named(Material.LIME_DYE, "+ $label", listOf(labels.hint)), move(size))
                 menu.set(column + LABEL_ROW, named(Material.CLOCK, label))
-                menu.set(column + MINUS_ROW, named(Material.RED_DYE, "- $label", labels.hint), move(-size))
+                menu.set(column + MINUS_ROW, named(Material.RED_DYE, "- $label", listOf(labels.hint)), move(-size))
             }
             if (total >= minimum) {
                 val name = "${labels.confirm}: ${format(total)}"
@@ -241,15 +338,35 @@ public class ViewsModule : Module {
         }
     }
 
-    private fun named(material: Material, name: String, hint: String? = null): ItemStack = item(material) {
+    private fun head(
+        texture: String,
+        name: String,
+        hint: List<String> = emptyList()
+    ): ItemStack = item(Material.PLAYER_HEAD) {
+        texture(texture)
         name(Component.text(name))
-        if (hint != null) lore(Component.text(hint))
+        meta.lore(hint.map { Component.text(it).decoration(TextDecoration.ITALIC, false) }.ifEmpty { null })
+    }
+
+    private fun named(material: Material, name: String, hint: List<String> = emptyList()): ItemStack = item(material) {
+        name(Component.text(name))
+        meta.lore(hint.map { Component.text(it).decoration(TextDecoration.ITALIC, false) }.ifEmpty { null })
     }
 
     private companion object {
         const val YES_SLOT = 11
         const val NO_SLOT = 15
+
         const val SEARCH_SLOT = 49
+        const val CATEGORY_SLOT = 50
+
+        /** The slot in the middle of a row. */
+        const val MIDDLE = 4
+        const val CHOOSER_ROWS = 3
+        const val BACK_SLOT = 18
+
+        /** Two rows of five, centered under the middle of the first one. */
+        val CHOOSER_SLOTS = listOf(11, 12, 13, 14, 15, 20, 21, 22, 23, 24)
         const val CONFIRM_SLOT = 31
 
         /** How far below its plus button the value and the minus button of a column sit. */

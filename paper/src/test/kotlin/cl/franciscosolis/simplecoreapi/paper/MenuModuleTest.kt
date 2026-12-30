@@ -454,13 +454,44 @@ class MenuModuleTest {
     }
 
     @Test
-    fun `there are one to seven tabs, and they need three rows`() {
+    fun `there is at least one tab, and they need three rows`() {
         val tab = MenuTab(item(Material.STONE), emptyList())
         val arrow = item(Material.ARROW)
 
         assertFailsWith<IllegalArgumentException> { open().tabs(emptyList(), arrow, arrow) }
-        assertFailsWith<IllegalArgumentException> { open().tabs(List(8) { tab }, arrow, arrow) }
         assertFailsWith<IllegalStateException> { open(2).tabs(listOf(tab), arrow, arrow) }
+    }
+
+    @Test
+    fun `seven tabs take no arrows`() {
+        val menu = tabbed(1, 1, 1, 1, 1, 1, 1)
+
+        assertNull(menu.inventory.getItem(0))
+        assertNull(menu.inventory.getItem(8))
+    }
+
+    @Test
+    fun `more than seven tabs scroll, and a click picks the tab that is there`() {
+        val menu = open()
+        val tabs = List(9) { index ->
+            val page = item(Material.PAPER) { name(Component.text("tab $index")) }
+            MenuTab(item(Material.STONE), listOf(MenuButton(page)))
+        }
+        val arrow = item(Material.ARROW)
+        menu.tabs(tabs, arrow, arrow)
+
+        assertNull(menu.inventory.getItem(0))
+        assertEquals(Material.PLAYER_HEAD, menu.inventory.getItem(8)?.type)
+
+        click(8)
+        click(8)
+
+        assertNull(menu.inventory.getItem(8))
+        assertEquals(Material.PLAYER_HEAD, menu.inventory.getItem(0)?.type)
+
+        click(7)
+
+        assertEquals("tab 8", menu.named(9))
     }
 
     @Test

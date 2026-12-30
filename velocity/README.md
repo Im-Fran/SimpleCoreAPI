@@ -34,7 +34,7 @@ your `@Plugin` class. Anything else is rejected.
 
 ```kotlin
 dependencies {
-    compileOnly("cl.franciscosolis:simplecoreapi-velocity:0.2.0")
+    compileOnly("cl.franciscosolis:simplecoreapi-velocity:0.3.0")
 }
 ```
 

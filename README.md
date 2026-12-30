@@ -123,10 +123,10 @@ repositories {
 
 dependencies {
     // Pick the artifact for your platform. Each one brings simplecoreapi-core along.
-    compileOnly("cl.franciscosolis:simplecoreapi-paper:0.1.0")
-    // compileOnly("cl.franciscosolis:simplecoreapi-spigot:0.1.0")
-    // compileOnly("cl.franciscosolis:simplecoreapi-bungee:0.1.0")
-    // compileOnly("cl.franciscosolis:simplecoreapi-velocity:0.2.0")
+    compileOnly("cl.franciscosolis:simplecoreapi-paper:0.3.0")
+    // compileOnly("cl.franciscosolis:simplecoreapi-spigot:0.3.0")
+    // compileOnly("cl.franciscosolis:simplecoreapi-bungee:0.3.0")
+    // compileOnly("cl.franciscosolis:simplecoreapi-velocity:0.3.0")
 }
 ```
 
@@ -178,7 +178,7 @@ dependencies = [
 
 ```kotlin
 dependencies {
-    implementation("cl.franciscosolis:simplecoreapi-core:0.1.0")
+    implementation("cl.franciscosolis:simplecoreapi-core:0.3.0")
 }
 ```
 
@@ -413,9 +413,27 @@ menu.animate(14, 500.milliseconds, render = frames(ruby, emerald, diamond))
 menu.animateTitle(100.milliseconds) { step -> TextEffects.fade("Sale", step, NamedTextColor.RED, NamedTextColor.YELLOW) }
 ```
 
-Animations run only while someone looks at the menu. `menu.tabs(...)` adds categories, and
+Animations run only while someone looks at the menu. `menu.tabs(...)` adds categories (scrolling past seven), and
 `create(plugin, title, MenuLayout.WORKBENCH)` shapes it differently, and `FURNACE` too on Paper. `ViewsModule` has
 `confirm`, `pickMaterial`, `pickEntity`, `pickTime`, `pickTicks` and `pickDateTime`.
+
+`pickMaterial` offers the categories of the creative inventory behind a button, and can be limited to some:
+
+```kotlin
+views.pickMaterial(this, player, Component.text("Pick a food"), setOf(MaterialCategory.FOOD_AND_DRINKS)) { material -> }
+```
+
+The arrows move 1 page on a click, 5 on a right click, 10 on a shift right click, and go to the first or
+last page with Q. Q on the search button clears the search. The title shows the search and the page.
+
+`Heads` holds ready made button heads (arrows, cross, checkmark, plus and minus):
+
+```kotlin
+item(Material.PLAYER_HEAD) { texture(Heads.BACKWARD) }
+```
+
+The categories are a list generated from vanilla. Regenerate it with `./gradlew :paper:generateCreativeTabs` when
+the Minecraft version changes; materials missing from it still show under "All".
 
 ### `PlaceholderModule` — Paper and Spigot
 
