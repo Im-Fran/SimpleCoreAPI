@@ -67,20 +67,17 @@ views.pickMaterial(
 ```
 
 - Sobrecarga nueva con `categories`; la actual pasa a mostrar todas.
-- Con varias categorías: pestaña "Todo" (seleccionada al abrir) más una por categoría, en orden del
-  creativo. Con una sola: sin pestañas.
-- "Todo" es la unión de las categorías pedidas; si se piden todas, incluye además los materiales que
-  no estén en ninguna.
-- `filter` se aplica además de las categorías. Una pestaña que quede vacía no se muestra.
+- Con varias categorías: se abre mostrando todas, y un botón (slot 50) abre otro menú para elegir una
+  o volver a "Todo"; ese menú se puede abandonar sin elegir. Con una sola: sin botón.
+- `filter` se aplica además de las categorías. Una categoría que quede vacía no se ofrece.
 - `categories` vacío lanza `IllegalArgumentException`.
-- La búsqueda es la actual: un diálogo, que filtra la pestaña elegida y se mantiene al cambiar.
-- Nombres de pestaña en inglés, reemplazables con un parámetro
+- La búsqueda es la actual: un diálogo, que filtra la categoría elegida y se mantiene al cambiar.
+- Nombres en inglés, reemplazables con un parámetro
   `categoryName: (MaterialCategory) -> String`; el de "Todo", con otro.
 - El resto (callback una sola vez, cerrar no llama nada) no cambia.
 
-Distribución (pedida por Fran tras probarlo): la fila sobre la barra inferior queda vacía. Con
-pestañas, estas van en la última fila y la paginación y la búsqueda en la primera. Sin pestañas, la
-paginación y la búsqueda siguen abajo. `Menu.tabs` no cambia para otros plugins.
+Distribución (pedida por Fran tras probarlo): la paginación, la búsqueda y las categorías en la fila
+inferior, con la fila de encima vacía. El buscador no usa `Menu.tabs`.
 
 ## 4. Pestañas con desplazamiento (`Menu.tabs`)
 

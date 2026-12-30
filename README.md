@@ -417,7 +417,7 @@ Animations run only while someone looks at the menu. `menu.tabs(...)` adds categ
 `create(plugin, title, MenuLayout.WORKBENCH)` shapes it differently, and `FURNACE` too on Paper. `ViewsModule` has
 `confirm`, `pickMaterial`, `pickEntity`, `pickTime`, `pickTicks` and `pickDateTime`.
 
-`pickMaterial` sorts materials in the tabs of the creative inventory, and can be limited to some:
+`pickMaterial` offers the categories of the creative inventory behind a button, and can be limited to some:
 
 ```kotlin
 views.pickMaterial(this, player, Component.text("Pick a food"), setOf(MaterialCategory.FOOD_AND_DRINKS)) { material -> }
@@ -429,7 +429,7 @@ views.pickMaterial(this, player, Component.text("Pick a food"), setOf(MaterialCa
 item(Material.PLAYER_HEAD) { texture(Heads.BACKWARD) }
 ```
 
-The tabs are a list generated from vanilla. Regenerate it with `./gradlew :paper:generateCreativeTabs` when
+The categories are a list generated from vanilla. Regenerate it with `./gradlew :paper:generateCreativeTabs` when
 the Minecraft version changes; materials missing from it still show under "All".
 
 ### `PlaceholderModule` — Paper and Spigot

@@ -24,6 +24,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -110,14 +111,21 @@ class ViewsModuleTest {
             picked = it
         }
 
-        assertEquals(16, (9 until 36).count { menu.inventory.getItem(it) != null })
-        val first = menu.inventory.getItem(9)!!.type
-        menu.click(9)
+        assertEquals(16, (0 until 36).count { menu.inventory.getItem(it) != null })
+        val first = menu.inventory.getItem(0)!!.type
+        menu.click(0)
         tick()
         assertEquals(first, picked)
     }
 
-    private fun Menu.listed(from: Int = 9) = (from until 36).mapNotNull { inventory.getItem(it)?.type }
+    private fun Menu.listed() = (0 until 36).mapNotNull { inventory.getItem(it)?.type }
+
+    /** Clicks the category button of this picker and returns the menu it opens. */
+    private fun Menu.categories(): Menu {
+        click(50)
+        tick()
+        return player.openInventory.topInventory.holder as Menu
+    }
 
     private val food = setOf(MaterialCategory.FOOD_AND_DRINKS)
     private val combatAndFood = setOf(MaterialCategory.FOOD_AND_DRINKS, MaterialCategory.COMBAT)
@@ -127,6 +135,7 @@ class ViewsModuleTest {
         var picked: Material? = null
         val menu = views.pickMaterial(plugin, player, title, food) { picked = it }
 
+        assertNull(menu.inventory.getItem(50))
         val first = menu.inventory.getItem(0)!!.type
         assertTrue(first.key.key in MaterialCategory.FOOD_AND_DRINKS.materials)
         menu.click(0)
@@ -136,15 +145,36 @@ class ViewsModuleTest {
     }
 
     @Test
-    fun `several categories open on All, with a tab for each`() {
+    fun `several categories open on all of them, with a button to choose one`() {
         val wanted = setOf(Material.APPLE, Material.IRON_SWORD, Material.STONE)
         val menu = views.pickMaterial(plugin, player, title, combatAndFood, { it in wanted }) {}
 
         assertEquals(setOf(Material.APPLE, Material.IRON_SWORD), menu.listed().toSet())
+        assertEquals(Material.CHEST, menu.inventory.getItem(50)?.type)
+        val selector = menu.categories()
+
         assertEquals(
             listOf(Material.CHEST, Material.NETHERITE_SWORD, Material.GOLDEN_APPLE),
-            (45 until 54).mapNotNull { menu.inventory.getItem(it)?.type },
+            listOf(4, 11, 12).map { selector.inventory.getItem(it)?.type },
         )
+        selector.click(11)
+        tick()
+
+        assertTrue(player in menu.inventory.viewers)
+        assertEquals(listOf(Material.IRON_SWORD), menu.listed())
+        assertEquals(Material.NETHERITE_SWORD, menu.inventory.getItem(50)?.type)
+    }
+
+    @Test
+    fun `the category menu can be left without choosing`() {
+        val menu = views.pickMaterial(plugin, player, title, combatAndFood) {}
+        val before = menu.listed()
+
+        menu.categories().click(18)
+        tick()
+
+        assertTrue(player in menu.inventory.viewers)
+        assertEquals(before, menu.listed())
     }
 
     @Test
@@ -159,48 +189,34 @@ class ViewsModuleTest {
     fun `a filter that rejects everything opens an empty menu`() {
         val menu = views.pickMaterial(plugin, player, title, combatAndFood, { false }) {}
 
-        assertEquals(emptyList(), menu.listed(from = 0))
+        assertEquals(emptyList(), menu.listed())
     }
 
     @Test
-    fun `the search survives a tab change`() {
+    fun `the search stays when the category changes`() {
         val menu = views.pickMaterial(plugin, player, title, combatAndFood) {}
         menu.filter("apple")
 
-        menu.click(49) // All, Combat, Food
+        menu.categories().click(11) // Combat
+        tick()
         assertEquals(emptyList(), menu.listed())
         assertEquals(0, menu.page)
-        menu.click(50)
+        menu.categories().click(12) // Food
+        tick()
 
         assertTrue(Material.APPLE in menu.listed())
     }
 
     @Test
-    fun `with tabs, the pages and the search go on top and the tabs at the bottom`() {
+    fun `a row stays empty above the pages, the search and the categories`() {
         val menu = views.pickMaterial(plugin, player, title) {}
         fun type(slot: Int) = menu.inventory.getItem(slot)?.type
 
-        assertEquals(Material.COMPASS, type(4))
-        assertEquals(Material.PLAYER_HEAD, type(8))
-        assertEquals(27, menu.listed().size)
+        assertEquals(36, menu.listed().size)
         assertTrue((36 until 45).all { type(it) == null })
-        assertEquals(Material.CHEST, type(46))
+        assertEquals(Material.COMPASS, type(49))
+        assertEquals(Material.CHEST, type(50))
         assertEquals(Material.PLAYER_HEAD, type(53))
-
-        menu.click(8)
-
-        assertEquals(1, menu.page)
-        assertEquals(Material.PLAYER_HEAD, type(0))
-    }
-
-    @Test
-    fun `without tabs, a row stays empty above the pages and the search`() {
-        val menu = views.pickMaterial(plugin, player, title, food) {}
-
-        assertEquals(36, menu.listed(from = 0).size)
-        assertTrue((36 until 45).all { menu.inventory.getItem(it) == null })
-        assertEquals(Material.COMPASS, menu.inventory.getItem(49)?.type)
-        assertEquals(Material.PLAYER_HEAD, menu.inventory.getItem(53)?.type)
     }
 
     @Test

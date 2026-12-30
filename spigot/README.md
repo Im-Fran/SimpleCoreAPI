@@ -234,7 +234,7 @@ menu.open(player)
 Every click and drag is cancelled while a menu is open, actions only run for clicks on the menu
 itself, and `open`/`close` happen on the next tick. `tabs` adds category tabs, which scroll past 7.
 
-`ViewsModule.pickMaterial` asks a player for a material, in the tabs of the creative inventory, and
+`ViewsModule.pickMaterial` asks a player for a material, with the categories of the creative inventory, and
 `Heads` holds ready made button heads:
 
 ```kotlin

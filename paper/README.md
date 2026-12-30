@@ -298,7 +298,7 @@ menu.open(player)
 - `tabs` adds category tabs on the first row. Past 7 they scroll, with a head on each end, named as
   the page items given to it.
 
-`ViewsModule.pickMaterial` asks a player for a material, in the tabs of the creative inventory, and
+`ViewsModule.pickMaterial` asks a player for a material, with the categories of the creative inventory, and
 `Heads` holds ready made button heads:
 
 ```kotlin
