@@ -36,7 +36,7 @@ except `gson`, which every server provides.
 ```kotlin
 dependencies {
     // Standalone JVM project: ship it with your application.
-    implementation("cl.franciscosolis:simplecoreapi-core:0.1.0")
+    implementation("cl.franciscosolis:simplecoreapi-core:0.3.0")
 }
 ```
 

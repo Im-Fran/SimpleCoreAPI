@@ -31,7 +31,7 @@ It adds:
 
 ```kotlin
 dependencies {
-    compileOnly("cl.franciscosolis:simplecoreapi-spigot:0.1.0")
+    compileOnly("cl.franciscosolis:simplecoreapi-spigot:0.3.0")
 }
 ```
 
@@ -242,6 +242,9 @@ val views = requireModule<ViewsModule>()
 views.pickMaterial(this, player, "Food", setOf(MaterialCategory.FOOD_AND_DRINKS)) { material -> }
 item(Material.PLAYER_HEAD) { texture(Heads.BACKWARD) }
 ```
+
+The arrows move 1 page on a click, 5 on a right click, 10 on a shift right click, and go to the first or
+last page with Q. Q on the search button clears the search. The title shows the search and the page.
 
 The category list comes from the Paper server's version: newer materials only show under "All", so a
 picker limited to some categories does not offer them until the list is regenerated.

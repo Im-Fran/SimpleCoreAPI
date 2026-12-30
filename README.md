@@ -123,10 +123,10 @@ repositories {
 
 dependencies {
     // Pick the artifact for your platform. Each one brings simplecoreapi-core along.
-    compileOnly("cl.franciscosolis:simplecoreapi-paper:0.1.0")
-    // compileOnly("cl.franciscosolis:simplecoreapi-spigot:0.1.0")
-    // compileOnly("cl.franciscosolis:simplecoreapi-bungee:0.1.0")
-    // compileOnly("cl.franciscosolis:simplecoreapi-velocity:0.2.0")
+    compileOnly("cl.franciscosolis:simplecoreapi-paper:0.3.0")
+    // compileOnly("cl.franciscosolis:simplecoreapi-spigot:0.3.0")
+    // compileOnly("cl.franciscosolis:simplecoreapi-bungee:0.3.0")
+    // compileOnly("cl.franciscosolis:simplecoreapi-velocity:0.3.0")
 }
 ```
 
@@ -178,7 +178,7 @@ dependencies = [
 
 ```kotlin
 dependencies {
-    implementation("cl.franciscosolis:simplecoreapi-core:0.1.0")
+    implementation("cl.franciscosolis:simplecoreapi-core:0.3.0")
 }
 ```
 
@@ -422,6 +422,9 @@ Animations run only while someone looks at the menu. `menu.tabs(...)` adds categ
 ```kotlin
 views.pickMaterial(this, player, Component.text("Pick a food"), setOf(MaterialCategory.FOOD_AND_DRINKS)) { material -> }
 ```
+
+The arrows move 1 page on a click, 5 on a right click, 10 on a shift right click, and go to the first or
+last page with Q. Q on the search button clears the search. The title shows the search and the page.
 
 `Heads` holds ready made button heads (arrows, cross, checkmark, plus and minus):
 

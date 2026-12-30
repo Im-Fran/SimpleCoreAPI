@@ -31,7 +31,7 @@ It adds:
 
 ```kotlin
 dependencies {
-    compileOnly("cl.franciscosolis:simplecoreapi-bungee:0.1.0")
+    compileOnly("cl.franciscosolis:simplecoreapi-bungee:0.3.0")
 }
 ```
 
