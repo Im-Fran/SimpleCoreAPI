@@ -119,9 +119,19 @@ public class Menu internal constructor(
     private var tabOffset = 0
     private var tabButtons: Map<Int, MenuButton> = emptyMap()
 
-    /** First slot of the paginated list, and how many it holds. */
+    /** The layout of the ready made pickers: an empty row under the list, and the tabs at the bottom. */
+    internal var pickerLayout = false
+
+    private val tabsBelow get() = pickerLayout && tabList.isNotEmpty()
+
+    /** First slot of the row with the tabs, and of the one with the page buttons. */
+    private val tabRow get() = if (tabsBelow) size - ROW else 0
+    internal val pageRow get() = if (tabsBelow) 0 else size - ROW
+
+    /** First slot of the paginated list, the one after its last, and how many it holds. */
     private val start get() = if (tabList.isEmpty()) 0 else ROW
-    private val perPage get() = size - ROW - start
+    private val end get() = size - if (pickerLayout) 2 * ROW else ROW
+    private val perPage get() = end - start
 
     override fun getInventory(): Inventory = inventory
 
@@ -303,10 +313,10 @@ public class Menu internal constructor(
         // Neither paginate nor tabs was called.
         if (previous == null) return null
         return when {
-            slot < start -> tabButtons[slot]
-            slot < size - ROW -> visible.getOrNull(page * perPage + slot - start)
-            slot == size - ROW && page > 0 -> previous
-            slot == size - 1 && page < pageCount - 1 -> next
+            tabList.isNotEmpty() && slot - tabRow in 0 until ROW -> tabButtons[slot - tabRow]
+            slot in start until end -> visible.getOrNull(page * perPage + slot - start)
+            slot == pageRow && page > 0 -> previous
+            slot == pageRow + ROW - 1 && page < pageCount - 1 -> next
             else -> null
         }
     }

@@ -78,6 +78,10 @@ views.pickMaterial(
   `categoryName: (MaterialCategory) -> String`; el de "Todo", con otro.
 - El resto (callback una sola vez, cerrar no llama nada) no cambia.
 
+Distribución (pedida por Fran tras probarlo): la fila sobre la barra inferior queda vacía. Con
+pestañas, estas van en la última fila y la paginación y la búsqueda en la primera. Sin pestañas, la
+paginación y la búsqueda siguen abajo. `Menu.tabs` no cambia para otros plugins.
+
 ## 4. Pestañas con desplazamiento (`Menu.tabs`)
 
 Deja de limitarse a 7. Con 8 o más, los slots 1 a 7 muestran una ventana de pestañas y los slots 0 y

@@ -213,13 +213,14 @@ public class ViewsModule : Module {
     ): Menu {
         val menu = menu(plugin, title, 6)
         val answer = once(player, callback)
+        menu.pickerLayout = true
         fill(
             menu,
             { value, icon -> MenuButton(icon) { answer(it, value) } },
             head(Heads.BACKWARD, labels.previous),
             head(Heads.FORWARD, labels.next),
         )
-        menu.search(SEARCH_SLOT, named(Material.COMPASS, labels.search), Component.text(labels.search))
+        menu.search(menu.pageRow + MIDDLE, named(Material.COMPASS, labels.search), Component.text(labels.search))
         menu.open(player)
         return menu
     }
@@ -301,7 +302,9 @@ public class ViewsModule : Module {
     private companion object {
         const val YES_SLOT = 11
         const val NO_SLOT = 15
-        const val SEARCH_SLOT = 49
+
+        /** The slot in the middle of a row. */
+        const val MIDDLE = 4
         const val CONFIRM_SLOT = 31
 
         /** How far below its plus button the value and the minus button of a column sit. */

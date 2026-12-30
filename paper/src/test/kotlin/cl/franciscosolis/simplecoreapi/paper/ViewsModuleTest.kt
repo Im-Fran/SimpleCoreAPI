@@ -110,14 +110,14 @@ class ViewsModuleTest {
             picked = it
         }
 
-        assertEquals(16, (9 until 45).count { menu.inventory.getItem(it) != null })
+        assertEquals(16, (9 until 36).count { menu.inventory.getItem(it) != null })
         val first = menu.inventory.getItem(9)!!.type
         menu.click(9)
         tick()
         assertEquals(first, picked)
     }
 
-    private fun Menu.listed(from: Int = 9) = (from until 45).mapNotNull { inventory.getItem(it)?.type }
+    private fun Menu.listed(from: Int = 9) = (from until 36).mapNotNull { inventory.getItem(it)?.type }
 
     private val food = setOf(MaterialCategory.FOOD_AND_DRINKS)
     private val combatAndFood = setOf(MaterialCategory.FOOD_AND_DRINKS, MaterialCategory.COMBAT)
@@ -143,7 +143,7 @@ class ViewsModuleTest {
         assertEquals(setOf(Material.APPLE, Material.IRON_SWORD), menu.listed().toSet())
         assertEquals(
             listOf(Material.CHEST, Material.NETHERITE_SWORD, Material.GOLDEN_APPLE),
-            (0 until 9).mapNotNull { menu.inventory.getItem(it)?.type },
+            (45 until 54).mapNotNull { menu.inventory.getItem(it)?.type },
         )
     }
 
@@ -167,12 +167,40 @@ class ViewsModuleTest {
         val menu = views.pickMaterial(plugin, player, title, combatAndFood) {}
         menu.filter("apple")
 
-        menu.click(4) // All, Combat, Food
+        menu.click(49) // All, Combat, Food
         assertEquals(emptyList(), menu.listed())
         assertEquals(0, menu.page)
-        menu.click(5)
+        menu.click(50)
 
         assertTrue(Material.APPLE in menu.listed())
+    }
+
+    @Test
+    fun `with tabs, the pages and the search go on top and the tabs at the bottom`() {
+        val menu = views.pickMaterial(plugin, player, title) {}
+        fun type(slot: Int) = menu.inventory.getItem(slot)?.type
+
+        assertEquals(Material.COMPASS, type(4))
+        assertEquals(Material.PLAYER_HEAD, type(8))
+        assertEquals(27, menu.listed().size)
+        assertTrue((36 until 45).all { type(it) == null })
+        assertEquals(Material.CHEST, type(46))
+        assertEquals(Material.PLAYER_HEAD, type(53))
+
+        menu.click(8)
+
+        assertEquals(1, menu.page)
+        assertEquals(Material.PLAYER_HEAD, type(0))
+    }
+
+    @Test
+    fun `without tabs, a row stays empty above the pages and the search`() {
+        val menu = views.pickMaterial(plugin, player, title, food) {}
+
+        assertEquals(36, menu.listed(from = 0).size)
+        assertTrue((36 until 45).all { menu.inventory.getItem(it) == null })
+        assertEquals(Material.COMPASS, menu.inventory.getItem(49)?.type)
+        assertEquals(Material.PLAYER_HEAD, menu.inventory.getItem(53)?.type)
     }
 
     @Test
