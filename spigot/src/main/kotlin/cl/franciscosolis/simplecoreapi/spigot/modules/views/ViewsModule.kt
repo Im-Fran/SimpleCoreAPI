@@ -341,12 +341,12 @@ public class ViewsModule : Module {
     ): ItemStack = item(Material.PLAYER_HEAD) {
         texture(texture)
         name(name)
-        if (hint.isNotEmpty()) lore(*hint.toTypedArray())
+        meta.lore = hint.ifEmpty { null }
     }
 
     private fun named(material: Material, name: String, hint: List<String> = emptyList()): ItemStack = item(material) {
         name(name)
-        if (hint.isNotEmpty()) lore(*hint.toTypedArray())
+        meta.lore = hint.ifEmpty { null }
     }
 
     private companion object {

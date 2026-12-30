@@ -14,6 +14,7 @@ import cl.franciscosolis.simplecoreapi.paper.modules.menu.MenuButton
 import cl.franciscosolis.simplecoreapi.paper.modules.menu.MenuClick
 import cl.franciscosolis.simplecoreapi.paper.modules.menu.MenuModule
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.format.TextDecoration
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Material
 import org.bukkit.entity.EntityType
@@ -344,12 +345,12 @@ public class ViewsModule : Module {
     ): ItemStack = item(Material.PLAYER_HEAD) {
         texture(texture)
         name(Component.text(name))
-        if (hint.isNotEmpty()) lore(*hint.map { Component.text(it) }.toTypedArray())
+        meta.lore(hint.map { Component.text(it).decoration(TextDecoration.ITALIC, false) }.ifEmpty { null })
     }
 
     private fun named(material: Material, name: String, hint: List<String> = emptyList()): ItemStack = item(material) {
         name(Component.text(name))
-        if (hint.isNotEmpty()) lore(*hint.map { Component.text(it) }.toTypedArray())
+        meta.lore(hint.map { Component.text(it).decoration(TextDecoration.ITALIC, false) }.ifEmpty { null })
     }
 
     private companion object {
