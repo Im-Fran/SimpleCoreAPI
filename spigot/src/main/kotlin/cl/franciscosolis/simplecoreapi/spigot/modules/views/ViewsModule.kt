@@ -8,11 +8,13 @@ import cl.franciscosolis.simplecoreapi.modules.menu.ViewLabels
 import cl.franciscosolis.simplecoreapi.modules.item.MaterialCategory
 import cl.franciscosolis.simplecoreapi.modules.item.Heads
 import cl.franciscosolis.simplecoreapi.modules.menu.stepped
+import cl.franciscosolis.simplecoreapi.modules.menu.titleSuffix
 import cl.franciscosolis.simplecoreapi.spigot.modules.item.item
 import cl.franciscosolis.simplecoreapi.spigot.modules.menu.Menu
 import cl.franciscosolis.simplecoreapi.spigot.modules.menu.MenuButton
 import cl.franciscosolis.simplecoreapi.spigot.modules.menu.MenuClick
 import cl.franciscosolis.simplecoreapi.spigot.modules.menu.MenuModule
+import org.bukkit.ChatColor
 import org.bukkit.Material
 import org.bukkit.entity.EntityType
 import org.bukkit.entity.Player
@@ -230,9 +232,9 @@ public class ViewsModule : Module {
                     time = time.plus(if (it.type.isShiftClick) amount * FAST_STEP else amount, unit)
                     draw()
                 }
-                menu.set(column, named(Material.LIME_DYE, "+ $label", labels.hint), move(1))
+                menu.set(column, named(Material.LIME_DYE, "+ $label", listOf(labels.hint)), move(1))
                 menu.set(column + LABEL_ROW, named(Material.PAPER, "$label: ${value()}"))
-                menu.set(column + MINUS_ROW, named(Material.RED_DYE, "- $label", labels.hint), move(-1))
+                menu.set(column + MINUS_ROW, named(Material.RED_DYE, "- $label", listOf(labels.hint)), move(-1))
             }
             val text = time.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
             val name = "${labels.confirm}: $text"
@@ -254,8 +256,9 @@ public class ViewsModule : Module {
     ): Menu {
         val menu = menu(plugin, title, 6)
         val answer = once(player, callback)
-        menu.spacedList = true
-        menu.searchTitle = { "$title: $it" }
+        menu.picker = true
+        val plain = ChatColor.stripColor(title).orEmpty()
+        menu.pickerTitle = { query, page, pages -> title + titleSuffix(plain, query, labels.pages(page, pages)) }
         fill(
             menu,
             { value, icon -> MenuButton(icon) { answer(it, value) } },
@@ -290,9 +293,9 @@ public class ViewsModule : Module {
                     total = stepped(total, delta, it.type.isShiftClick)
                     draw()
                 }
-                menu.set(column, named(Material.LIME_DYE, "+ $label", labels.hint), move(size))
+                menu.set(column, named(Material.LIME_DYE, "+ $label", listOf(labels.hint)), move(size))
                 menu.set(column + LABEL_ROW, named(Material.CLOCK, label))
-                menu.set(column + MINUS_ROW, named(Material.RED_DYE, "- $label", labels.hint), move(-size))
+                menu.set(column + MINUS_ROW, named(Material.RED_DYE, "- $label", listOf(labels.hint)), move(-size))
             }
             if (total >= minimum) {
                 val name = "${labels.confirm}: ${format(total)}"
@@ -331,15 +334,15 @@ public class ViewsModule : Module {
         }
     }
 
-    private fun head(texture: String, name: String, hint: String? = null): ItemStack = item(Material.PLAYER_HEAD) {
+    private fun head(texture: String, name: String, hint: List<String> = emptyList()): ItemStack = item(Material.PLAYER_HEAD) {
         texture(texture)
         name(name)
-        if (hint != null) lore(hint)
+        if (hint.isNotEmpty()) lore(*hint.toTypedArray())
     }
 
-    private fun named(material: Material, name: String, hint: String? = null): ItemStack = item(material) {
+    private fun named(material: Material, name: String, hint: List<String> = emptyList()): ItemStack = item(material) {
         name(name)
-        if (hint != null) lore(hint)
+        if (hint.isNotEmpty()) lore(*hint.toTypedArray())
     }
 
     private companion object {

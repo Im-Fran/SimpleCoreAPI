@@ -119,15 +119,18 @@ public class Menu internal constructor(
     private var tabOffset = 0
     private var tabButtons: Map<Int, MenuButton> = emptyMap()
 
-    /** Whether a row stays empty between the list and the page buttons, as the ready made pickers do. */
-    internal var spacedList = false
+    /**
+     * Whether this is a ready made picker: a row stays empty under its list, and its page and search
+     * buttons have shortcuts.
+     */
+    internal var picker = false
 
-    /** The title while there is a search, for the menus that show it. */
-    internal var searchTitle: ((String) -> String)? = null
+    /** The title of a picker, which changes with its search and page. */
+    internal var pickerTitle: ((query: String, page: Int, pages: Int) -> String)? = null
 
     /** First slot of the paginated list, the one after its last, and how many it holds. */
     private val start get() = if (tabList.isEmpty()) 0 else ROW
-    private val end get() = size - if (spacedList) 2 * ROW else ROW
+    private val end get() = size - if (picker) 2 * ROW else ROW
     private val perPage get() = end - start
 
     override fun getInventory(): Inventory = inventory
@@ -152,6 +155,7 @@ public class Menu internal constructor(
         set(value) {
             field = value.coerceIn(0, pageCount - 1)
             refresh()
+            retitle()
         }
 
     /** Number of pages, at least 1. */
@@ -263,8 +267,8 @@ public class Menu internal constructor(
 
     private fun list(buttons: List<MenuButton>, previousItem: ItemStack, nextItem: ItemStack) {
         paged = buttons.toList()
-        previous = MenuButton(previousItem) { page-- }
-        next = MenuButton(nextItem) { page++ }
+        previous = MenuButton(previousItem) { turn(-1, it.type) }
+        next = MenuButton(nextItem) { turn(1, it.type) }
         visible = matching()
         page = page
         animateViewers()
@@ -280,7 +284,10 @@ public class Menu internal constructor(
     public fun search(slot: Int, item: ItemStack, title: String) {
         check(rows > 1) { "Search needs pagination, which needs at least 2 rows" }
         require(slot != size - ROW && slot != size - 1) { "Slot $slot belongs to a page button" }
-        set(slot, item) { click -> ask(click.player, title) }
+        set(slot, item) { click ->
+            val clear = picker && (click.type == ClickType.DROP || click.type == ClickType.CONTROL_DROP)
+            if (clear) filter("") else ask(click.player, title)
+        }
     }
 
     /** Applies the search for [text] and goes back to the first page. */
@@ -300,7 +307,7 @@ public class Menu internal constructor(
         onNextTick {
             if (!plugin.isEnabled) return@onNextTick
             player.openInventory(inventory)
-            showSearch(player)
+            showTitle(player)
         }
     }
 
@@ -400,13 +407,36 @@ public class Menu internal constructor(
         Bukkit.getScheduler().runTask(SpigotBootstrap.instance, Runnable(action))
     }
 
-    private fun showSearch(player: Player) {
-        val title = searchTitle?.takeIf { query.isNotBlank() } ?: return
-        player.openInventory.setTitle(title(query))
+    // The query is what a player typed: the titles built with it take it as plain text.
+    private fun showTitle(player: Player) {
+        val render = pickerTitle ?: return
+        val title = render(query, page + 1, pageCount)
+        if (player.openInventory.title != title) player.openInventory.setTitle(title)
+    }
+
+    /** Brings the title of whoever is looking up to date, on the next tick as it may be in a click. */
+    private fun retitle() {
+        if (pickerTitle == null) return
+        inventory.viewers.filterIsInstance<Player>().forEach { player ->
+            onNextTick { if (player.openInventory.topInventory.holder === this) showTitle(player) }
+        }
+    }
+
+    /** A click on a page button, [direction] -1 or 1. */
+    private fun turn(direction: Int, type: ClickType) {
+        page = when {
+            !picker -> page + direction
+            type == ClickType.DROP || type == ClickType.CONTROL_DROP -> if (direction < 0) 0 else pageCount - 1
+            type == ClickType.SHIFT_RIGHT -> page + direction * TEN_PAGES
+            type == ClickType.RIGHT -> page + direction * FIVE_PAGES
+            else -> page + direction
+        }
     }
 
     private companion object {
         const val MAX_QUERY = 64
+        const val FIVE_PAGES = 5
+        const val TEN_PAGES = 10
 
         /** Slots in a row. */
         const val ROW = 9

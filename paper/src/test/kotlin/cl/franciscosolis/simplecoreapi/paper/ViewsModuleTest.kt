@@ -229,11 +229,11 @@ class ViewsModuleTest {
         val menu = views.pickMaterial(plugin, player, title) {}
         val labels = ViewLabels()
 
-        assertEquals(listOf(labels.searchHint), menu.lore(49))
-        assertEquals(listOf(labels.categoryHint), menu.lore(50))
-        assertEquals(listOf(labels.nextHint), menu.lore(53))
+        assertEquals(labels.searchHint, menu.lore(49))
+        assertEquals(labels.categoryHint, menu.lore(50))
+        assertEquals(labels.nextHint, menu.lore(53))
         menu.click(53)
-        assertEquals(listOf(labels.previousHint), menu.lore(45))
+        assertEquals(labels.previousHint, menu.lore(45))
     }
 
     @Test
@@ -247,8 +247,45 @@ class ViewsModuleTest {
             return player.openInventory.title
         }
 
-        assertEquals("t: apple", reopen("apple"))
-        assertEquals("t", reopen(""))
+        assertTrue(Regex("t: apple +1 of 1 pages").matches(reopen("apple")))
+        assertTrue(Regex("t +1 of \\d+ pages").matches(reopen("")))
+    }
+
+    @Test
+    fun `the page buttons jump by one, five, ten or to the ends`() {
+        val menu = views.pickMaterial(plugin, player, title) {}
+        fun after(slot: Int, type: ClickType): Int {
+            menu.click(slot, type)
+            tick()
+            return menu.page
+        }
+        val last = menu.pageCount - 1
+
+        assertEquals(1, after(53, ClickType.LEFT))
+        assertEquals(6, after(53, ClickType.RIGHT))
+        assertEquals(16, after(53, ClickType.SHIFT_RIGHT))
+        assertEquals(6, after(45, ClickType.SHIFT_RIGHT))
+        assertEquals(1, after(45, ClickType.RIGHT))
+        assertEquals(last, after(53, ClickType.DROP))
+        assertEquals(0, after(45, ClickType.DROP))
+        assertTrue(player.openInventory.title.endsWith("1 of ${last + 1} pages"))
+        after(53, ClickType.LEFT)
+        assertTrue(player.openInventory.title.endsWith("2 of ${last + 1} pages"))
+    }
+
+    @Test
+    fun `dropping on the search button clears the search`() {
+        val menu = views.pickMaterial(plugin, player, title) {}
+        tick()
+        val all = menu.pageCount
+        menu.filter("apple")
+
+        menu.click(49, ClickType.DROP)
+        tick()
+
+        assertEquals(all, menu.pageCount)
+        assertTrue(player in menu.inventory.viewers)
+        assertTrue("apple" !in player.openInventory.title)
     }
 
     @Test
