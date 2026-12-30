@@ -1,0 +1,140 @@
+[CENTER]
+[IMG]https://raw.githubusercontent.com/Im-Fran/SimpleCoreAPI/dev/docs/assets/simplecoreapi-spigotmc-voxel.png[/IMG]
+[SIZE=4]One library on your server. Tiny plugin jars.[/SIZE]
+
+[SIZE=3]A modular Kotlin API for [B]Paper[/B], [B]Spigot[/B], [B]BungeeCord[/B] and [B]Velocity[/B] — one jar for all four.[/SIZE]
+
+[URL=https://github.com/Im-Fran/SimpleCoreAPI/releases][B]Releases[/B][/URL]  |  [URL=https://github.com/Im-Fran/SimpleCoreAPI#readme][B]Documentation[/B][/URL]  |  [URL=https://github.com/Im-Fran/SimpleCoreAPI][B]Source code[/B][/URL]  |  [URL=https://github.com/Im-Fran/SimpleCoreAPI/issues][B]Report an issue[/B][/URL]
+[/CENTER]
+
+[SIZE=5][B][COLOR=#ffb000]What is it?[/COLOR][/B][/SIZE]
+SimpleCoreAPI is installed on your server as [B]just another plugin[/B]. Other plugins depend on it instead of shipping the same code inside every jar, and the Kotlin standard library comes along, once.
+
+[LIST]
+[*][B]Server owners:[/B] drop the jar into [ICODE]plugins/[/ICODE] and you are done. On its own it adds no gameplay; install it because another plugin asks for it, or because you are about to write one.
+[*][B]Developers:[/B] compile against it with [ICODE]compileOnly[/ICODE] and keep your jar small. The example plugin weighs [B]4.7 KB[/B].
+[/LIST]
+
+[SIZE=5][B][COLOR=#ffb000]Why use it?[/COLOR][/B][/SIZE]
+[LIST]
+[*][B]Lazy modules[/B] — nothing is created until a plugin asks for it, and then everyone shares the same instance.
+[*][B]Same API on four platforms[/B] — commands, chat buttons and tasks look alike everywhere, and you always get the native sender.
+[*][B]Cleans up after your plugin[/B] — commands, tasks and files belong to the plugin that asked for them and are released when it is disabled.
+[*][B]No library clashes[/B] — bundled dependencies are relocated.
+[*][B]Extensible[/B] — any class implementing [ICODE]Module[/ICODE] with a no-argument constructor works, even from your own jar.
+[/LIST]
+
+[SIZE=5][B][COLOR=#ffb000]Modules[/COLOR][/B][/SIZE]
+[TABLE]
+[TR][TH]Module[/TH][TH]What you get[/TH][TH]Platforms[/TH][/TR]
+[TR][TD][B]CommandModule[/B][/TD][TD]Runtime commands, no descriptor entries, subcommand trees with suggestions[/TD][TD]All[/TD][/TR]
+[TR][TD][B]ChatModule[/B][/TD][TD]Clickable chat buttons: per player, single use, expiring[/TD][TD]All[/TD][/TR]
+[TR][TD][B]TasksModule[/B][/TD][TD]Delayed, repeating and async tasks, Folia-ready on Paper[/TD][TD]All[/TD][/TR]
+[TR][TD][B]TextModule[/B][/TD][TD]Messages, titles, action bars and boss bars (no boss bars on BungeeCord)[/TD][TD]All[/TD][/TR]
+[TR][TD][B]TranslationsModule[/B][/TD][TD]One file per language, each player reads their own[/TD][TD]All[/TD][/TR]
+[TR][TD][B]FilesModule[/B][/TD][TD]YAML and JSON configs, atomic saves, safe defaults[/TD][TD]All[/TD][/TR]
+[TR][TD][B]DatabaseModule[/B][/TD][TD]Pooled SQLite and MySQL/MariaDB, transactions, migrations[/TD][TD]All (SQLite: Paper, Spigot)[/TD][/TR]
+[TR][TD][B]MessagingModule[/B][/TD][TD]Messages between servers and proxy[/TD][TD]All[/TD][/TR]
+[TR][TD][B]NetworkingModule[/B][/TD][TD]HTTP requests and file downloads[/TD][TD]All[/TD][/TR]
+[TR][TD][B]CompressionModule[/B][/TD][TD]Zip, unzip and gzip with zip slip protection[/TD][TD]All[/TD][/TR]
+[TR][TD][B]UpdateModule[/B][/TD][TD]Update checks on GitHub, Modrinth or Hangar (never downloads)[/TD][TD]All[/TD][/TR]
+[TR][TD][B]MenuModule[/B][/TD][TD]Dupe-safe inventory menus: pagination, search, tabs, animations[/TD][TD]Paper, Spigot[/TD][/TR]
+[TR][TD][B]DialogModule[/B][/TD][TD]Native client dialogs with validated answers[/TD][TD]Paper, Spigot[/TD][/TR]
+[TR][TD][B]ViewsModule[/B][/TD][TD]Ready-made confirm, material, entity and date/time pickers[/TD][TD]Paper, Spigot[/TD][/TR]
+[TR][TD][B]HologramModule[/B][/TD][TD]Floating texts and items made of display entities[/TD][TD]Paper, Spigot[/TD][/TR]
+[TR][TD][B]PlaceholderModule[/B][/TD][TD]Optional PlaceholderAPI support[/TD][TD]Paper, Spigot[/TD][/TR]
+[TR][TD][B]NpcModule[/B][/TD][TD]Packet NPCs with skins, clicks and walking routes[/TD][TD]Paper[/TD][/TR]
+[/TABLE]
+
+[SIZE=5][B][COLOR=#ffb000]Requirements[/COLOR][/B][/SIZE]
+[LIST]
+[*][B]Java 25[/B] or newer
+[*][B]Paper 26.3+[/B], [B]Spigot 26.3+[/B], a recent [B]BungeeCord[/B] or [B]Velocity 4[/B]
+[/LIST]
+
+[SIZE=5][B][COLOR=#ffb000]Installation[/COLOR][/B][/SIZE]
+[LIST=1]
+[*]Download [ICODE]SimpleCoreAPI-0.3.0.jar[/ICODE].
+[*]Drop it into your [ICODE]plugins/[/ICODE] folder. The same jar works on all four platforms.
+[*]Restart the server ([ICODE]/reload[/ICODE] is not supported).
+[/LIST]
+
+[SIZE=5][B][COLOR=#ffb000]For developers[/COLOR][/B][/SIZE]
+[B]1. Add the dependency[/B]:
+[CODE]repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // Pick your platform: paper, spigot, bungee or velocity
+    compileOnly("cl.franciscosolis:simplecoreapi-paper:0.3.0")
+}[/CODE]
+
+[B]2. Declare it in your descriptor[/B]
+[SPOILER=Paper - paper-plugin.yml][CODE]dependencies:
+  server:
+    SimpleCoreAPI:
+      load: BEFORE
+      required: true
+      join-classpath: true[/CODE][/SPOILER]
+[SPOILER=Spigot - plugin.yml][CODE]depend: [ SimpleCoreAPI ][/CODE][/SPOILER]
+[SPOILER=BungeeCord - bungee.yml][CODE]depends: [ SimpleCoreAPI ][/CODE][/SPOILER]
+[SPOILER=Velocity - @Plugin annotation][CODE]dependencies = [
+    Dependency(id = "simplecoreapi"),
+][/CODE][/SPOILER]
+
+[B]3. Ask for a module and use it[/B]
+[CODE]val commands = requireModule<CommandModule>()
+
+commands.registerCommand(this, "login", aliases = listOf("l"), permission = "simpleauth.login") { sender, args ->
+    sender.sendPlainMessage("Usage: /login <password>")
+}[/CODE]
+
+[SPOILER=More examples]
+[B]Config files[/B]
+[CODE]val files = requireModule<FilesModule>()
+val config = files.yaml(this, "config.yml", defaults = mapOf("locale" to "en", "debug" to false))
+
+config.getString("locale")            // "en"
+config.getInt("limits.players", 20)   // default when the path does not exist
+config["limits.players"] = 50
+config.save()[/CODE]
+
+[B]Tasks[/B]
+[CODE]val tasks = requireModule<TasksModule>()
+
+tasks.runLater(this, 5.seconds) { announce() }                  // server thread (Paper and Spigot)
+val autosave = tasks.runAsyncTimer(this, 5.minutes) { save() }  // every platform
+autosave.cancel()[/CODE]
+
+[B]Holograms[/B] (Paper; on Spigot the text is a String)
+[CODE]val holograms = requireModule<HologramModule>()
+val sign = holograms.text(this, location, Component.text("Shop"))[/CODE]
+
+[B]Your own module[/B]
+[CODE]class EconomyModule : Module {
+
+    private val files = requireModule<FilesModule>()
+    private lateinit var data: YamlFile
+
+    override fun onEnable() {
+        data = files.yaml("economy.yml")
+    }
+
+    override fun onDisable() {
+        data.save()
+    }
+
+    fun balance(uuid: UUID): Double = data.getDouble("balances.$uuid")
+}[/CODE]
+[/SPOILER]
+
+[SIZE=5][B][COLOR=#ffb000]Coming from SuperCoreAPI?[/COLOR][/B][/SIZE]
+SimpleCoreAPI is its successor, written from scratch in Kotlin. It is [B]not a drop-in replacement[/B]: plugins built for SuperCoreAPI need to be ported.
+
+[SIZE=5][B][COLOR=#ffb000]Support and license[/COLOR][/B][/SIZE]
+Found a bug or missing something? [URL=https://github.com/Im-Fran/SimpleCoreAPI/issues]Open an issue on GitHub[/URL] — please don't use the reviews for bug reports.
+
+Open source under the [URL=https://github.com/Im-Fran/SimpleCoreAPI/blob/dev/LICENSE]GNU GPL v3.0[/URL].
+
+[CENTER]Made with coffee by [URL=https://franciscosolis.cl]Fran[/URL][/CENTER]
