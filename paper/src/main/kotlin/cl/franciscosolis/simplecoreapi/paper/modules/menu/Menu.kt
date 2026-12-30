@@ -1,5 +1,8 @@
 package cl.franciscosolis.simplecoreapi.paper.modules.menu
 
+import cl.franciscosolis.simplecoreapi.modules.item.Heads
+import cl.franciscosolis.simplecoreapi.paper.modules.item.item
+import org.bukkit.Material
 import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.modules.dialog.FormField
 import cl.franciscosolis.simplecoreapi.modules.menu.matchesSearch
@@ -108,6 +111,9 @@ public class Menu internal constructor(
 
     private var tabList: List<MenuTab> = emptyList()
     private var selected = 0
+
+    /** First tab of the row, when they do not all fit. */
+    private var tabOffset = 0
     private var tabButtons: Map<Int, MenuButton> = emptyMap()
 
     /** First slot of the paginated list, and how many it holds. */
@@ -193,29 +199,52 @@ public class Menu internal constructor(
     }
 
     /**
-     * Like [paginate], with up to 7 tabs centered on the first row that choose which buttons are
-     * listed. The first one starts selected. Needs a chest of at least 3 rows.
+     * Like [paginate], with tabs on the first row that choose which buttons are listed. The first
+     * one starts selected. Up to 7 are centered; with more, the row shows 7 of them and the heads on
+     * its ends move it, named as [previousItem] and [nextItem]. Needs a chest of at least 3 rows.
      */
     public fun tabs(tabs: List<MenuTab>, previousItem: ItemStack, nextItem: ItemStack) {
         check(rows > 2) { "Tabs need a chest of at least 3 rows" }
-        require(tabs.size in 1..TAB_SLOTS.size) { "There are 1 to 7 tabs, not ${tabs.size}" }
+        require(tabs.isNotEmpty()) { "There is at least one tab" }
         tabList = tabs.toList()
         selected = 0
-        drawTabs()
+        tabOffset = 0
+        drawTabs(previousItem, nextItem)
         list(tabList[0].buttons, previousItem, nextItem)
     }
 
-    private fun drawTabs() {
-        tabButtons = TAB_SLOTS[tabList.size - 1].zip(tabList.indices).associate { (slot, index) ->
+    private fun drawTabs(previousItem: ItemStack, nextItem: ItemStack) {
+        val shown = minOf(tabList.size, TAB_SLOTS.size)
+        val row = TAB_SLOTS[shown - 1].withIndex().associate { (position, slot) ->
+            val index = tabOffset + position
             val icon = tabList[index].icon.clone()
             if (index == selected) icon.itemMeta = icon.itemMeta?.apply { setEnchantmentGlintOverride(true) }
-            slot to MenuButton(icon) { select(index) }
+            slot to MenuButton(icon) { select(index, previousItem, nextItem) }
+        }.toMutableMap()
+        if (tabOffset > 0) row[0] = arrow(Heads.BACKWARD, previousItem) { scroll(-1, previousItem, nextItem) }
+        if (tabOffset + shown < tabList.size) {
+            row[ROW - 1] = arrow(Heads.FORWARD, nextItem) { scroll(1, previousItem, nextItem) }
         }
+        tabButtons = row
     }
 
-    private fun select(index: Int) {
+    private fun scroll(by: Int, previousItem: ItemStack, nextItem: ItemStack) {
+        tabOffset += by
+        drawTabs(previousItem, nextItem)
+        refresh()
+    }
+
+    private fun arrow(head: String, named: ItemStack, action: () -> Unit): MenuButton {
+        val item = item(Material.PLAYER_HEAD) {
+            texture(head)
+            named.itemMeta?.displayName()?.let { name(it) }
+        }
+        return MenuButton(item) { action() }
+    }
+
+    private fun select(index: Int, previousItem: ItemStack, nextItem: ItemStack) {
         selected = index
-        drawTabs()
+        drawTabs(previousItem, nextItem)
         paged = tabList[index].buttons.toList()
         visible = matching()
         page = 0
