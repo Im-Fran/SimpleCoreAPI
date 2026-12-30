@@ -232,7 +232,19 @@ menu.open(player)
 ```
 
 Every click and drag is cancelled while a menu is open, actions only run for clicks on the menu
-itself, and `open`/`close` happen on the next tick.
+itself, and `open`/`close` happen on the next tick. `tabs` adds category tabs, which scroll past 7.
+
+`ViewsModule.pickMaterial` asks a player for a material, in the tabs of the creative inventory, and
+`Heads` holds ready made button heads:
+
+```kotlin
+val views = requireModule<ViewsModule>()
+views.pickMaterial(this, player, "Food", setOf(MaterialCategory.FOOD_AND_DRINKS)) { material -> }
+item(Material.PLAYER_HEAD) { texture(Heads.BACKWARD) }
+```
+
+The category list comes from the Paper server's version: newer materials only show under "All", so a
+picker limited to some categories does not offer them until the list is regenerated.
 
 ---
 

@@ -295,6 +295,20 @@ menu.open(player)
   `menu.close(player)` there rather than `player.closeInventory()`.
 - The content and page of a menu are shared by its viewers. Create one per player when they differ.
 - Menus close when their plugin is disabled or the player leaves.
+- `tabs` adds category tabs on the first row. Past 7 they scroll, with a head on each end, named as
+  the page items given to it.
+
+`ViewsModule.pickMaterial` asks a player for a material, in the tabs of the creative inventory, and
+`Heads` holds ready made button heads:
+
+```kotlin
+val views = requireModule<ViewsModule>()
+views.pickMaterial(this, player, Component.text("Food"), setOf(MaterialCategory.FOOD_AND_DRINKS)) { material -> }
+item(Material.PLAYER_HEAD) { texture(Heads.BACKWARD) }
+```
+
+A material newer than the generated list only shows under "All": a picker limited to some categories
+does not offer it until the list is regenerated.
 
 ---
 

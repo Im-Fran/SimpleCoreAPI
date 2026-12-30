@@ -38,11 +38,12 @@ búsqueda y el resultado de vuelta en código.
 `Heads`, en `modules/item`: una propiedad por cabeza con su valor Base64, lista para
 `item(Material.PLAYER_HEAD) { texture(Heads.BACKWARD) }`.
 
-Juego de roble de minecraft-heads.com: atrás (la textura que dio Fran), siguiente, arriba, abajo,
-buscar, cerrar, confirmar, más y menos. Cada textura se revisa visualmente antes de guardarla.
+Juego de roble, con valores tomados de mcheads.ru: atrás (la textura que dio Fran), siguiente, arriba,
+abajo, cerrar, confirmar, más y menos. Cada textura se revisó visualmente. No hay lupa de roble, así
+que no existe `Heads.SEARCH` y el botón de buscar sigue siendo la brújula.
 
-`ViewsModule` las usa en página anterior, página siguiente y buscar, en lugar de flechas y brújula.
-El resto de las vistas no cambia.
+`ViewsModule` las usa en página anterior y página siguiente, en lugar de flechas. La pestaña "Todo"
+usa un cofre.
 
 ## 2. Categorías (`core`)
 
