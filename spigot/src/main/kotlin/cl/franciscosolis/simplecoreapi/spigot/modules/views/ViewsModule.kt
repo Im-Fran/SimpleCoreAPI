@@ -334,7 +334,11 @@ public class ViewsModule : Module {
         }
     }
 
-    private fun head(texture: String, name: String, hint: List<String> = emptyList()): ItemStack = item(Material.PLAYER_HEAD) {
+    private fun head(
+        texture: String,
+        name: String,
+        hint: List<String> = emptyList()
+    ): ItemStack = item(Material.PLAYER_HEAD) {
         texture(texture)
         name(name)
         if (hint.isNotEmpty()) lore(*hint.toTypedArray())

@@ -474,7 +474,8 @@ class MenuModuleTest {
     fun `more than seven tabs scroll, and a click picks the tab that is there`() {
         val menu = open()
         val tabs = List(9) { index ->
-            MenuTab(item(Material.STONE), listOf(MenuButton(item(Material.PAPER) { name(Component.text("tab $index")) })))
+            val page = item(Material.PAPER) { name(Component.text("tab $index")) }
+            MenuTab(item(Material.STONE), listOf(MenuButton(page)))
         }
         val arrow = item(Material.ARROW)
         menu.tabs(tabs, arrow, arrow)

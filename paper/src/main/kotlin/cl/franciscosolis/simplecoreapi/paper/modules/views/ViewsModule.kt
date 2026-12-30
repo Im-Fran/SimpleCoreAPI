@@ -267,7 +267,8 @@ public class ViewsModule : Module {
             head(Heads.BACKWARD, labels.previous, labels.previousHint),
             head(Heads.FORWARD, labels.next, labels.nextHint),
         )
-        menu.search(SEARCH_SLOT, named(Material.COMPASS, labels.search, labels.searchHint), Component.text(labels.search))
+        val compass = named(Material.COMPASS, labels.search, labels.searchHint)
+            menu.search(SEARCH_SLOT, compass, Component.text(labels.search))
         menu.open(player)
         return menu
     }
@@ -336,7 +337,11 @@ public class ViewsModule : Module {
         }
     }
 
-    private fun head(texture: String, name: String, hint: List<String> = emptyList()): ItemStack = item(Material.PLAYER_HEAD) {
+    private fun head(
+        texture: String,
+        name: String,
+        hint: List<String> = emptyList()
+    ): ItemStack = item(Material.PLAYER_HEAD) {
         texture(texture)
         name(Component.text(name))
         if (hint.isNotEmpty()) lore(*hint.map { Component.text(it) }.toTypedArray())
