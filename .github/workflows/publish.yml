@@ -62,3 +62,32 @@ jobs:
           flags=()
           [[ "$GITHUB_REF_NAME" == *-* ]] && flags+=(--prerelease)
           gh release create "$GITHUB_REF_NAME" dist/build/libs/*.jar --verify-tag --generate-notes "${flags[@]}"
+
+      # A release created with GITHUB_TOKEN does not trigger other workflows, so it is announced here.
+      # A Discord failure must not fail an already published release.
+      - name: Announce on Discord
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEBHOOK: ${{ secrets.DISCORD_NEWS_WEBHOOK }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" --json tagName,body,url,isPrerelease |
+          jq -c '
+            . as $release
+            | (.body // ""
+              | gsub("\r"; "")
+              | gsub("\n+## New Contributors(.|\n)*?(?=\n\\*\\*Full Changelog|$)"; "")
+              | gsub("(?<url>https://github\\.com/[^ \n]+/pull/(?<n>[0-9]+))"; "[#\(.n)](\(.url))")
+              | gsub("(?<url>https://github\\.com/[^ \n]+/compare/(?<range>[^ \n]+))"; "[\(.range)](\(.url))")
+              ) as $notes
+            | {
+                title: "SimpleCoreAPI \(.tagName) \(if .isPrerelease then "pre-release" else "released" end)",
+                url: .url,
+                description: (if ($notes | length) > 4000
+                  then $notes[0:4000] + "…\n\n[Read the full changelog](\($release.url))"
+                  else $notes end),
+                color: (if .isPrerelease then 15844367 else 3066993 end)
+              }
+            | { embeds: [.], allowed_mentions: { parse: [] } }
+          ' |
+          curl --fail-with-body -sS -H 'Content-Type: application/json' --data-binary @- "$WEBHOOK"

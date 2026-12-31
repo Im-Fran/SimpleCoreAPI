@@ -1,0 +1,39 @@
+name: Discord
+
+# Announces commits pushed to dev and newly opened pull requests in #dev-progress.
+# pull_request_target gives fork PRs access to the webhook. That is safe only because this
+# workflow never checks out or runs code from the PR, and reads event data through jq.
+on:
+  push:
+    branches: [dev]
+  pull_request_target:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post to Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_DEV_WEBHOOK }}
+        run: |
+          jq -c '
+            (if .pull_request then
+              .pull_request | {
+                title: "PR #\(.number) opened: \(.title)",
+                url: .html_url,
+                description: "by \(.user.login) · `\(.head.label)` → `\(.base.ref)`",
+                color: 2328118
+              }
+            else {
+              title: "\(.commits | length) new commit(s) on dev",
+              url: .compare,
+              description: [.commits[] | "[`\(.id[0:7])`](\(.url)) \(.message | split("\n")[0]) — \(.author.name)"] | join("\n"),
+              color: 3447003
+            } end)
+            | .title |= .[0:256] | .description |= .[0:4096]
+            | { embeds: [.], allowed_mentions: { parse: [] } }
+          ' "$GITHUB_EVENT_PATH" |
+          curl --fail-with-body -sS -H 'Content-Type: application/json' --data-binary @- "$WEBHOOK"
