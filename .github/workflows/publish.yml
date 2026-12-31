@@ -88,6 +88,7 @@ jobs:
                   else $notes end),
                 color: (if .isPrerelease then 15844367 else 3066993 end)
               }
+            | .author = { name: env.GITHUB_REPOSITORY, url: "\(env.GITHUB_SERVER_URL)/\(env.GITHUB_REPOSITORY)" }
             | { embeds: [.], allowed_mentions: { parse: [] } }
           ' |
           curl --fail-with-body -sS -H 'Content-Type: application/json' --data-binary @- "$WEBHOOK"
